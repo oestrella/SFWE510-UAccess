@@ -1,0 +1,39 @@
+server:
+  port: 8080
+  shutdown: graceful
+  servlet:
+    session:
+      timeout: 30m
+
+      # Keep the session cookie private from JavaScript. Use secure cookies with HTTPS
+      cookie:
+        name: UACCESS_SESSION
+        http-only: true
+        same-site: lax
+        secure: ${PORTAL_SECURE_COOKIE:false}
+spring:
+  application:
+    name: portal
+  threads:
+    virtual:
+      enabled: true
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+uaccess:
+  # The browser uses the public URL; Docker services use the internal URL
+  identity-public-url: ${IDENTITY_PUBLIC_URL:http://localhost:8090}
+  identity-internal-url: ${IDENTITY_INTERNAL_URL:http://localhost:8090}
+  portal-url: ${PORTAL_URL:http://localhost:8080}
+
+  # Read the sign-in client secret from the environment, never from source code
+  client-secret: ${PORTAL_CLIENT_SECRET}
+  course-url: ${COURSE_API_URL:http://127.0.0.1:8081}
+  enrollment-url: ${ENROLLMENT_API_URL:http://127.0.0.1:8082}

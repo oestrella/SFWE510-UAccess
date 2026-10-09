@@ -7,6 +7,8 @@ COPY .mvn .mvn
 COPY course-service/pom.xml course-service/pom.xml
 COPY enrollment-service/pom.xml enrollment-service/pom.xml
 COPY config-server/pom.xml config-server/pom.xml
+# Maven needs every module POM to read the parent project
+COPY portal/pom.xml portal/pom.xml
 COPY enrollment-service/src enrollment-service/src
 
 RUN chmod +x mvnw && ./mvnw -B -ntp -pl enrollment-service -am package -DskipTests
@@ -22,5 +24,5 @@ USER 10001:10001
 EXPOSE 8082
 HEALTHCHECK --interval=5s --timeout=3s --start-period=45s --retries=12 CMD ["curl", "--fail", "--silent", "--max-time", "2", "http://127.0.0.1:8082/actuator/health/readiness"]
 
-# Exec form lets Java receive the shutdown signal for graceful termination.
+# Exec form lets Java receive the shutdown signal for graceful termination
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
