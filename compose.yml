@@ -1,18 +1,18 @@
-# I run each service and database separately to show the Phase 1 service boundaries.
-name: uaccess-phase1-dev
+# I run each service and database separately to show the Phase 1 service boundaries
+name: uaccess-portal-dev
 services:
-  # Each database has its own credentials and named volume.
+  # Each database has its own credentials and named volume
   course-db:
     image: postgres:17.9-alpine@sha256:c7526c0f6c3f30260a563d7bcf8ad778effac59a44f8ffa86678c35418338609
     environment:
       POSTGRES_DB: courses
       POSTGRES_USER: ${COURSE_DB_USER:?Set COURSE_DB_USER in .env}
       POSTGRES_PASSWORD: ${COURSE_DB_PASSWORD:?Set COURSE_DB_PASSWORD in .env}
-    # Published ports stay on loopback for this local course demonstration.
+    # Published ports stay on loopback for this local course demonstration
     ports: ["127.0.0.1:5433:5432"]
     volumes: ["course-data:/var/lib/postgresql/data"]
     healthcheck:
-      # Double dollars defer expansion to the container rather than Compose.
+      # Double dollars defer expansion to the container rather than Compose
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 3s
@@ -26,7 +26,7 @@ services:
     ports: ["127.0.0.1:5434:5432"]
     volumes: ["enrollment-data:/var/lib/postgresql/data"]
     healthcheck:
-      # Double dollars defer expansion to the container rather than Compose.
+      # Double dollars defer expansion to the container rather than Compose
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 3s
@@ -40,7 +40,7 @@ services:
       SPRING_PROFILES_ACTIVE: native
       CONFIG_REPO_LOCATION: file:/config-repo/
     ports: ["127.0.0.1:8071:8071"]
-    # Config Server can read the external files but cannot edit the host copy.
+    # Config Server can read the external files but cannot edit the host copy
     volumes: ["./config-repo:/config-repo:ro"]
     stop_grace_period: 25s
   course-service:
@@ -50,14 +50,16 @@ services:
       dockerfile: course-service/Dockerfile
     environment:
       SPRING_PROFILES_ACTIVE: dev
-      # Containers reach each other by Compose DNS, not by host loopback.
+      # Containers reach each other by Compose DNS, not by host loopback
       CONFIG_SERVER_URL: http://config-server:8071
+      IDENTITY_ISSUER: http://localhost:8090/realms/uaccess
+      IDENTITY_JWK_URL: http://keycloak:8080/realms/uaccess/protocol/openid-connect/certs
       COURSE_DB_URL: jdbc:postgresql://course-db:5432/courses
       COURSE_DB_USER: ${COURSE_DB_USER:?Set COURSE_DB_USER in .env}
       COURSE_DB_PASSWORD: ${COURSE_DB_PASSWORD:?Set COURSE_DB_PASSWORD in .env}
       DEMO_ENABLED: ${DEMO_ENABLED:-false}
     ports: ["127.0.0.1:8081:8081"]
-    # Wait for real readiness checks instead of assuming startup order means ready.
+    # Wait for real readiness checks instead of assuming startup order means ready
     depends_on:
       config-server: {condition: service_healthy}
       course-db: {condition: service_healthy}
@@ -69,21 +71,91 @@ services:
       dockerfile: enrollment-service/Dockerfile
     environment:
       SPRING_PROFILES_ACTIVE: dev
-      # Containers reach each other by Compose DNS, not by host loopback.
+      # Containers reach each other by Compose DNS, not by host loopback
       CONFIG_SERVER_URL: http://config-server:8071
+      IDENTITY_ISSUER: http://localhost:8090/realms/uaccess
+      IDENTITY_JWK_URL: http://keycloak:8080/realms/uaccess/protocol/openid-connect/certs
       ENROLLMENT_DB_URL: jdbc:postgresql://enrollment-db:5432/enrollments
       ENROLLMENT_DB_USER: ${ENROLLMENT_DB_USER:?Set ENROLLMENT_DB_USER in .env}
       ENROLLMENT_DB_PASSWORD: ${ENROLLMENT_DB_PASSWORD:?Set ENROLLMENT_DB_PASSWORD in .env}
       COURSE_API_URL: http://course-service:8081
       DEMO_ENABLED: ${DEMO_ENABLED:-false}
     ports: ["127.0.0.1:8082:8082"]
-    # Wait for real readiness checks instead of assuming startup order means ready.
+    # Wait for real readiness checks instead of assuming startup order means ready
     depends_on:
       config-server: {condition: service_healthy}
       enrollment-db: {condition: service_healthy}
     stop_grace_period: 25s
 
-# Keeping data outside the containers lets me recreate services without losing records.
+  # Store accounts separately from courses and enrollments
+  identity-db:
+    image: postgres:17.9-alpine@sha256:c7526c0f6c3f30260a563d7bcf8ad778effac59a44f8ffa86678c35418338609
+    environment:
+      POSTGRES_DB: identity
+      POSTGRES_USER: ${IDENTITY_DB_USER:?Run scripts/setup-portal.ps1}
+      POSTGRES_PASSWORD: ${IDENTITY_DB_PASSWORD:?Run scripts/setup-portal.ps1}
+    volumes: ["identity-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  # Capture verification and password reset emails in the local inbox
+  mailpit:
+    image: axllent/mailpit:v1.27.4
+    ports: ["127.0.0.1:8025:8025"]
+    # SMTP is internal; outgoing email is captured locally and never relayed.
+  # Handle sign-in, registration, email verification, roles, and password resets
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.6.3
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://identity-db:5432/identity
+      KC_DB_USERNAME: ${IDENTITY_DB_USER:?Run scripts/setup-portal.ps1}
+      KC_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?Run scripts/setup-portal.ps1}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:?Run scripts/setup-portal.ps1}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Run scripts/setup-portal.ps1}
+      KC_HOSTNAME: http://localhost:8090
+      KC_HEALTH_ENABLED: "true"
+      PORTAL_CLIENT_SECRET: ${PORTAL_CLIENT_SECRET:?Run scripts/setup-portal.ps1}
+      PORTAL_ADMIN_EMAIL: ${PORTAL_ADMIN_EMAIL:?Run scripts/setup-portal.ps1}
+      PORTAL_ADMIN_PASSWORD: ${PORTAL_ADMIN_PASSWORD:?Run scripts/setup-portal.ps1}
+    ports: ["127.0.0.1:8090:8080", "[::1]:8090:8080"]
+    volumes:
+      - ./identity/realm:/opt/keycloak/data/import:ro
+      - ./identity/themes/uaccess:/opt/keycloak/themes/uaccess:ro
+    depends_on:
+      identity-db: {condition: service_healthy}
+      mailpit: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000; printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&3; cat <&3 | grep -q 'UP'"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 18
+  # Render the UI and call the business APIs with the signed-in user's token
+  portal:
+    image: uaccess/portal:local
+    build:
+      context: .
+      dockerfile: portal/Dockerfile
+    environment:
+      IDENTITY_PUBLIC_URL: http://localhost:8090
+      IDENTITY_INTERNAL_URL: http://keycloak:8080
+      PORTAL_URL: http://localhost:8080
+      PORTAL_CLIENT_SECRET: ${PORTAL_CLIENT_SECRET:?Run scripts/setup-portal.ps1}
+      COURSE_API_URL: http://course-service:8081
+      ENROLLMENT_API_URL: http://enrollment-service:8082
+    ports: ["127.0.0.1:8080:8080", "[::1]:8080:8080"]
+    depends_on:
+      keycloak: {condition: service_healthy}
+      course-service: {condition: service_healthy}
+      enrollment-service: {condition: service_healthy}
+    stop_grace_period: 25s
+
+# Each profile keeps its own persistent databases under its Compose project name
 volumes:
   course-data:
   enrollment-data:
+  identity-data:
