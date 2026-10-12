@@ -1,12 +1,12 @@
-# Shared defaults let both business services follow the same operational rules.
+# Shared defaults let both business services follow the same operational rules
 spring:
   messages:
     fallback-to-system-locale: false
   jpa:
     hibernate:
-      # Flyway owns schema changes; Hibernate only checks that the mappings agree.
+      # Flyway owns schema changes; Hibernate only checks that the mappings agree
       ddl-auto: validate
-    # Database work should finish in the service layer before the response is rendered.
+    # Database work should finish in the service layer before the response is rendered
     open-in-view: false
     properties:
       hibernate.jdbc.time_zone: UTC
@@ -25,7 +25,7 @@ management:
         enabled: true
       group:
         readiness:
-          # A database outage affects readiness, while liveness still checks the running process.
+          # A database outage affects readiness, while liveness still checks the running process
           include: readinessState,db
       show-details: never
 logging:
@@ -33,3 +33,7 @@ logging:
     root: INFO
 uaccess:
   demo-enabled: false
+  # Both APIs trust this issuer and use these public keys to check token signatures
+  security:
+    issuer: ${IDENTITY_ISSUER:http://localhost:8090/realms/uaccess}
+    jwk-set-uri: ${IDENTITY_JWK_URL:http://localhost:8090/realms/uaccess/protocol/openid-connect/certs}
