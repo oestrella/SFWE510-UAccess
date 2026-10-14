@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- Explain that this account does not have permission to open the page -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+    <head th:replace="~{fragments :: head('Access restricted')}"></head>
+    <body>
+        <header th:replace="~{fragments :: header}"></header>
+        <main id="main" class="shell content">
+            <section class="notice">
+                <p class="eyebrow">403 / ACCESS RESTRICTED</p>
+                <h1>This area requires administrator access.</h1>
+                <p>Your account can still access the student center and course catalog.</p>
+                <a class="button" th:href="@{/center}">Return to your center</a>
+            </section>
+        </main>
+        <footer th:replace="~{fragments :: footer}"></footer>
+    </body>
+</html>

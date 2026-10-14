@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- Show a friendly message when a service request fails -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+    <head th:replace="~{fragments :: head('Unable to complete request')}"></head>
+    <body>
+        <header th:replace="~{fragments :: header}"></header>
+        <main id="main" class="shell content">
+            <section class="notice">
+                <p class="eyebrow">PLEASE TRY AGAIN</p>
+                <h1>We couldn’t complete that request.</h1>
+                <p role="alert" th:text="${message}">A service is temporarily unavailable.</p>
+                <p>
+                    If your email belongs to an existing student record, contact your project administrator. Accounts
+                    are never linked to existing records by email alone.
+                </p>
+                <a class="button" th:href="@{/center}">Return to your center</a>
+                <a class="text-link" th:href="@{/courses}">Browse the catalog</a>
+            </section>
+        </main>
+        <footer th:replace="~{fragments :: footer}"></footer>
+    </body>
+</html>

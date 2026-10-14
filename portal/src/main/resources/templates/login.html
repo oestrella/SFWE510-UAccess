@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- Start sign-in through Keycloak, which manages account passwords -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+    <head th:replace="~{fragments :: head('Sign in')}"></head>
+    <body>
+        <header th:replace="~{fragments :: header}"></header>
+        <main id="main" class="auth-background">
+            <section class="auth-card">
+                <p class="eyebrow">WELCOME BACK</p>
+                <h1>Sign in to UAccess</h1>
+                <p>Access your courses and enrollment in one place.</p>
+                <div class="alert error" role="alert" th:if="${param.error}">
+                    We could not complete sign-in. Please try again.
+                </div>
+                <a class="button full" th:href="@{/oauth2/authorization/keycloak}">
+                    Continue to sign in
+                    <span>→</span>
+                </a>
+                <p class="auth-links">
+                    <a th:href="@{/register}">Create an account</a>
+                    <a th:href="@{/forgot-password}">Forgot password?</a>
+                </p>
+                <div class="auth-note">Use your project account, separate from your University NetID.</div>
+            </section>
+        </main>
+        <footer th:replace="~{fragments :: footer}"></footer>
+    </body>
+</html>

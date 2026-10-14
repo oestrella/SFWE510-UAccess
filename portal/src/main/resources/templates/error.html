@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- Show a simple message when a page request fails -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+    <head th:replace="~{fragments :: head('Request unavailable')}"></head>
+    <body>
+        <header th:replace="~{fragments :: header}"></header>
+        <main id="main" class="shell content">
+            <section class="notice">
+                <p class="eyebrow">UACCESS</p>
+                <h1>This request is unavailable.</h1>
+                <p>
+                    The page may have moved, your form may have expired, or the service may be temporarily unavailable.
+                </p>
+                <a class="button" th:href="@{/}">Return home</a>
+            </section>
+        </main>
+        <footer th:replace="~{fragments :: footer}"></footer>
+    </body>
+</html>
