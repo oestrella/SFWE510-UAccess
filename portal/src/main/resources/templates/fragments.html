@@ -1,0 +1,87 @@
+<!doctype html>
+<!-- Reuse the same page header, navigation, messages, and footer -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+    <head th:fragment="head(title)">
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title th:text="${title + ' | UAccess'}">UAccess</title>
+        <link rel="stylesheet" th:href="@{/css/portal.css}" />
+    </head>
+    <body>
+        <header th:fragment="header">
+            <a class="skip-link" href="#main">Skip to content</a>
+            <div class="institution-bar">
+                <div class="shell">
+                    SFWE 510
+                    <span>INDEPENDENT COURSE PROJECT</span>
+                </div>
+            </div>
+            <div class="shell masthead">
+                <a class="brand" th:href="${signedIn} ? @{/center} : @{/}" aria-label="UAccess home">
+                    <span class="brand-mark" aria-hidden="true">U</span>
+                    <span class="brand-name">
+                        UAccess
+                        <small th:text="${admin} ? 'ADMINISTRATIVE CENTER' : 'STUDENT CENTER'">STUDENT CENTER</small>
+                    </span>
+                </a>
+                <div class="identity" th:if="${signedIn}">
+                    <div>
+                        <strong th:text="${displayName}">Student</strong>
+                        <span th:text="${admin} ? 'ADMINISTRATOR' : 'STUDENT ACCOUNT'">STUDENT ACCOUNT</span>
+                    </div>
+                    <!-- POST sign-out uses the same CSRF protection as other form changes -->
+                    <form th:action="@{/logout}" method="post">
+                        <button class="button outline small" type="submit">↪ &nbsp; Sign out</button>
+                    </form>
+                </div>
+                <a class="button outline" th:unless="${signedIn}" th:href="@{/login}">Sign in</a>
+            </div>
+            <!-- Menus reflect the account role. Spring Security also checks every page request -->
+            <nav class="navigation" th:if="${signedIn}" aria-label="Main navigation">
+                <div class="shell nav-inner">
+                    <a th:href="@{/center}">Home</a>
+                    <a th:unless="${admin}" th:href="@{/personal}">Personal</a>
+                    <details>
+                        <summary>Enrollment</summary>
+                        <div class="dropdown">
+                            <a th:href="${admin} ? @{/admin/students} : @{/enrollments}">Add / Drop Classes</a>
+                            <a th:href="@{/courses}">Class Search</a>
+                            <a th:href="@{/courses}">Course Catalog</a>
+                        </div>
+                    </details>
+                    <a th:href="@{/courses}">Course Catalog</a>
+                    <a th:if="${admin}" th:href="@{/admin/courses}">Manage Courses</a>
+                    <a th:if="${admin}" th:href="@{/admin/students}">Manage Students</a>
+                    <a th:href="${accountUrl}">Account &amp; Password</a>
+                </div>
+            </nav>
+        </header>
+        <section th:fragment="banner(title, subtitle)" class="page-banner">
+            <div class="shell">
+                <p class="eyebrow">
+                    UACCESS /
+                    <span th:text="${admin} ? 'ADMINISTRATIVE CENTER' : 'STUDENT CENTER'">STUDENT CENTER</span>
+                </p>
+                <h1 th:text="${title}">Student Center</h1>
+                <p th:text="${subtitle}">Your academic journey.</p>
+            </div>
+        </section>
+        <!-- Show the success or error message saved by the last form submission -->
+        <div th:fragment="messages" class="messages">
+            <div role="status" class="alert success" th:if="${success}" th:text="${success}"></div>
+            <div role="alert" class="alert error" th:if="${error}" th:text="${error}"></div>
+        </div>
+        <!-- Include the project disclaimer on every page -->
+        <footer th:fragment="footer">
+            <div class="shell footer-inner">
+                <div class="footer-brand">
+                    UAccess
+                    <span> UAccess - Final Project: Class Catalog and Enrollment Services.</span>
+                </div>
+                <p>
+                    SFWE 510 Cloud-Native Final Project. Disclaimer: Obviously not part of the official UAccess system.
+                </p>
+            </div>
+        </footer>
+    </body>
+</html>

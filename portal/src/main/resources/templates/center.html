@@ -1,0 +1,65 @@
+<!doctype html>
+<!-- Show the signed-in student their enrollment summary and useful links -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+    <head th:replace="~{fragments :: head('Student Center')}"></head>
+    <body>
+        <header th:replace="~{fragments :: header}"></header>
+        <main id="main">
+            <section class="campus-hero">
+                <div class="shell hero-layout">
+                    <div class="hero-welcome">
+                        <p class="eyebrow light">YOUR STUDENT CENTER</p>
+                        <h1>
+                            Make room
+                            <br />
+                            for what’s next.
+                        </h1>
+                        <p>
+                            Welcome back,
+                            <span th:text="${student.name}">Student</span>
+                            .
+                        </p>
+                    </div>
+                    <article class="registration-card">
+                        <p class="eyebrow">COURSE REGISTRATION</p>
+                        <h2>
+                            Your learning,
+                            <br />
+                            in motion.
+                        </h2>
+                        <div class="registration-stat">
+                            <strong th:text="${enrollments.totalElements}">0</strong>
+                            <span>current enrollments</span>
+                        </div>
+                        <a class="button full" th:href="@{/courses}">Find a class →</a>
+                        <a class="text-link" th:href="@{/enrollments}">View or drop your classes</a>
+                    </article>
+                </div>
+            </section>
+            <section class="shell content">
+                <div th:replace="~{fragments :: messages}"></div>
+                <div class="quick-grid">
+                    <a class="quick-card" th:href="@{/personal}">
+                        <span class="card-symbol">◎</span>
+                        <h2>Personal Information</h2>
+                        <p>View your student number and contact details.</p>
+                        <span class="text-link">View profile →</span>
+                    </a>
+                    <a class="quick-card" th:href="@{/enrollments}">
+                        <span class="card-symbol">▤</span>
+                        <h2>Add / Drop Classes</h2>
+                        <p>Review your enrollments and manage your classes.</p>
+                        <span class="text-link">Manage classes →</span>
+                    </a>
+                    <a class="quick-card" th:href="@{/courses}">
+                        <span class="card-symbol">⌕</span>
+                        <h2>Course Catalog</h2>
+                        <p>Find your next course by code or title.</p>
+                        <span class="text-link">Explore courses →</span>
+                    </a>
+                </div>
+            </section>
+        </main>
+        <footer th:replace="~{fragments :: footer}"></footer>
+    </body>
+</html>

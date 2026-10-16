@@ -1,0 +1,95 @@
+<!doctype html>
+<!-- Show course search results and enrollment buttons -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+    <head th:replace="~{fragments :: head('Course catalog')}"></head>
+    <body>
+        <header th:replace="~{fragments :: header}"></header>
+        <main id="main">
+            <section
+                th:replace="~{fragments :: banner('Course Catalog', 'Find a course. Take the next step.')} "
+            ></section>
+            <section class="shell content">
+                <div th:replace="~{fragments :: messages}"></div>
+                <form class="search-bar" th:action="@{/courses}" method="get">
+                    <input
+                        th:if="${selectedStudent != null}"
+                        type="hidden"
+                        name="studentId"
+                        th:value="${selectedStudent.id}"
+                    />
+                    <label for="search">Search by course code or title</label>
+                    <div class="search-controls">
+                        <input
+                            id="search"
+                            name="search"
+                            th:value="${search}"
+                            placeholder="e.g. SFWE or cloud"
+                            maxlength="160"
+                        />
+                        <button class="button" type="submit">Search classes</button>
+                    </div>
+                </form>
+                <div class="section-heading">
+                    <h2>Available Courses</h2>
+                    <span class="muted" th:text="${courses.totalElements + ' courses'}"></span>
+                </div>
+                <p class="alert info" th:if="${admin and selectedStudent == null}">
+                    To enroll a student, open their enrollment record from
+                    <a th:href="@{/admin/students}">Manage Students</a>
+                    .
+                </p>
+                <p class="alert info" th:if="${selectedStudent != null}">
+                    Enrolling
+                    <strong th:text="${selectedStudent.name}"></strong>
+                    .
+                </p>
+                <div class="empty-state" th:if="${courses.content.empty}">
+                    <h2>No courses found</h2>
+                    <p>Try a different search or check back when courses have been added.</p>
+                </div>
+                <article class="course-card" th:each="course : ${courses.content}">
+                    <div class="course-code">
+                        <strong th:text="${course.courseCode}"></strong>
+                        <span th:text="${course.credits + ' CREDITS'}"></span>
+                    </div>
+                    <div class="course-description">
+                        <h2 th:text="${course.title}"></h2>
+                        <p th:text="${course.description ?: 'Explore this course in the current catalog.'}"></p>
+                    </div>
+                    <!-- Administrators may choose a student. The server checks who can use that ID -->
+                    <form th:if="${!admin or selectedStudent != null}" th:action="@{/enrollments/add}" method="post">
+                        <input
+                            th:if="${selectedStudent != null}"
+                            type="hidden"
+                            name="studentId"
+                            th:value="${selectedStudent.id}"
+                        />
+                        <input type="hidden" name="courseId" th:value="${course.id}" />
+                        <button class="button outline" type="submit">
+                            Enroll
+                            <span aria-hidden="true">＋</span>
+                        </button>
+                    </form>
+                </article>
+                <nav class="pagination" aria-label="Course pages">
+                    <a
+                        th:if="${courses.page > 0}"
+                        th:href="@{/courses(search=${search},page=${courses.page - 1},studentId=${selectedStudent != null ? selectedStudent.id : null})}"
+                    >
+                        ← Previous
+                    </a>
+                    <span
+                        th:text="${'Page ' + (courses.page + 1) + ' of ' + T(java.lang.Math).max(1, courses.totalPages)}"
+                    ></span>
+                    <a
+                        th:if="${courses.page + 1 < courses.totalPages}"
+                        th:href="@{/courses(search=${search},page=${courses.page + 1},studentId=${selectedStudent != null ? selectedStudent.id : null})}"
+                    >
+                        Next →
+                    </a>
+                </nav>
+            </section>
+        </main>
+        <footer th:replace="~{fragments :: footer}"></footer>
+    </body>
+</html>

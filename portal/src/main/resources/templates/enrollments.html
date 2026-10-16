@@ -1,0 +1,96 @@
+<!doctype html>
+<!-- Show a student's current classes and let them drop a class -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+    <head th:replace="~{fragments :: head('Add / Drop classes')}"></head>
+    <body>
+        <header th:replace="~{fragments :: header}"></header>
+        <main id="main">
+            <section
+                th:replace="~{fragments :: banner('Add / Drop Classes', 'Review and manage your course enrollments.')} "
+            ></section>
+            <section class="shell content">
+                <div th:replace="~{fragments :: messages}"></div>
+                <div class="section-heading">
+                    <div>
+                        <h2 th:text="${student.name}">Student</h2>
+                        <p class="muted" th:text="${'Student number: ' + student.studentNumber}"></p>
+                    </div>
+                    <a class="button" th:href="@{/courses(studentId=${admin ? student.id : null})}">Find a class ＋</a>
+                </div>
+                <div class="empty-state" th:if="${enrollments.content.empty}">
+                    <h2>No enrollments yet</h2>
+                    <p>Your next course is waiting in the catalog.</p>
+                    <a class="text-link" th:href="@{/courses(studentId=${admin ? student.id : null})}">
+                        Explore courses →
+                    </a>
+                </div>
+                <div class="table-wrap" th:unless="${enrollments.content.empty}">
+                    <table>
+                        <caption class="sr-only">Current course enrollments</caption>
+                        <thead>
+                            <tr>
+                                <th>Course</th>
+                                <th>Credits</th>
+                                <th>Enrolled</th>
+                                <th>Status</th>
+                                <th>
+                                    <span class="sr-only">Actions</span>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="row : ${enrollments.content}">
+                                <td>
+                                    <strong class="table-code" th:text="${row.code}"></strong>
+                                    <span th:text="${row.title}"></span>
+                                </td>
+                                <td th:text="${row.credits ?: '—'}"></td>
+                                <td
+                                    th:text="${#temporals.format(row.enrolledAt, 'MMM d, yyyy', T(java.time.ZoneId).of('America/Phoenix'))}"
+                                ></td>
+                                <td>
+                                    <span class="badge" th:text="${row.status}"></span>
+                                </td>
+                                <td>
+                                    <details class="drop-confirm">
+                                        <summary class="text-link danger">Drop class</summary>
+                                        <p>Drop this enrollment?</p>
+                                        <form th:action="@{/enrollments/{id}/drop(id=${row.id})}" method="post">
+                                            <input
+                                                th:if="${admin}"
+                                                type="hidden"
+                                                name="studentId"
+                                                th:value="${student.id}"
+                                            />
+                                            <button class="button danger-button small" type="submit">
+                                                Confirm drop
+                                            </button>
+                                        </form>
+                                    </details>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <nav class="pagination" aria-label="Enrollment pages">
+                    <a
+                        th:if="${enrollments.page > 0}"
+                        th:href="@{/enrollments(page=${enrollments.page - 1},studentId=${admin ? student.id : null})}"
+                    >
+                        ← Previous
+                    </a>
+                    <span
+                        th:text="${'Page ' + (enrollments.page + 1) + ' of ' + T(java.lang.Math).max(1, enrollments.totalPages)}"
+                    ></span>
+                    <a
+                        th:if="${enrollments.page + 1 < enrollments.totalPages}"
+                        th:href="@{/enrollments(page=${enrollments.page + 1},studentId=${admin ? student.id : null})}"
+                    >
+                        Next →
+                    </a>
+                </nav>
+            </section>
+        </main>
+        <footer th:replace="~{fragments :: footer}"></footer>
+    </body>
+</html>

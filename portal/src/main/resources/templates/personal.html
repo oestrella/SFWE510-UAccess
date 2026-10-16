@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- Display the student record linked to the signed-in account -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+    <head th:replace="~{fragments :: head('Personal information')}"></head>
+    <body>
+        <header th:replace="~{fragments :: header}"></header>
+        <main id="main">
+            <section
+                th:replace="~{fragments :: banner('Personal Information', 'Your student record and account details.')} "
+            ></section>
+            <section class="shell content">
+                <article class="panel profile-panel">
+                    <h2>Student Profile</h2>
+                    <dl class="profile-details">
+                        <dt>Name</dt>
+                        <dd th:text="${student.name}"></dd>
+                        <dt>Student number</dt>
+                        <dd th:text="${student.studentNumber}"></dd>
+                        <dt>Email</dt>
+                        <dd th:text="${student.email}"></dd>
+                    </dl>
+                    <div class="notice subtle">
+                        <h3>Keep your account secure</h3>
+                        <p>
+                            Manage your sign-in details and password in your account settings. Contact your project
+                            administrator to correct the student record.
+                        </p>
+                        <a class="button outline" th:href="${accountUrl}">Account settings →</a>
+                    </div>
+                </article>
+            </section>
+        </main>
+        <footer th:replace="~{fragments :: footer}"></footer>
+    </body>
+</html>

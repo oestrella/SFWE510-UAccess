@@ -1,0 +1,72 @@
+<!doctype html>
+<!-- Offer the student and administrator entry points before sign-in -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+    <head th:replace="~{fragments :: head('Welcome')}"></head>
+    <body>
+        <header th:replace="~{fragments :: header}"></header>
+        <main id="main">
+            <section class="portal-landing">
+                <div class="shell">
+                    <p class="eyebrow light">ONE PLACE TO BEGIN</p>
+                    <h1>Your next chapter starts here.</h1>
+                    <div class="landing-grid">
+                        <article class="panel">
+                            <div class="panel-icon" aria-hidden="true">◇</div>
+                            <h2>Students</h2>
+                            <p>Your courses. Your next step.</p>
+                            <div class="link-list">
+                                <a th:href="@{/center}">
+                                    Student Center
+                                    <span>→</span>
+                                </a>
+                                <a th:href="@{/courses}">
+                                    Course Catalog
+                                    <span>→</span>
+                                </a>
+                                <a th:href="@{/register}">
+                                    Create a Project Account
+                                    <span>→</span>
+                                </a>
+                                <a th:href="@{/forgot-password}">
+                                    Forgot Your Password?
+                                    <span>→</span>
+                                </a>
+                            </div>
+                        </article>
+                        <article class="panel">
+                            <div class="panel-icon" aria-hidden="true">▦</div>
+                            <h2>Administrative Systems</h2>
+                            <p>Keep the catalog and student records up to date.</p>
+                            <div class="link-list">
+                                <a th:href="@{/admin/courses}">
+                                    Course Administration
+                                    <span>→</span>
+                                </a>
+                                <a th:href="@{/admin/students}">
+                                    Student Administration
+                                    <span>→</span>
+                                </a>
+                                <a th:href="@{/admin/students}">
+                                    Enrollment Administration
+                                    <span>→</span>
+                                </a>
+                            </div>
+                            <p class="muted">Administrative access requires the administrator role.</p>
+                        </article>
+                    </div>
+                </div>
+            </section>
+            <section class="shell content">
+                <div class="notice">
+                    <h2>A familiar portal. A project of our own.</h2>
+                    <p>
+                        Explore the course catalog, manage your profile, and add or drop courses. This is a SFWE510
+                        class project inspired by UAccess.
+                    </p>
+                    <a class="text-link" th:href="@{/register}">New here? Create your account →</a>
+                </div>
+            </section>
+        </main>
+        <footer th:replace="~{fragments :: footer}"></footer>
+    </body>
+</html>
