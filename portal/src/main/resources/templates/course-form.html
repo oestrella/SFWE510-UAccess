@@ -1,0 +1,46 @@
+<!doctype html>
+<!-- Use one validated form to add or edit a course -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+    <head th:replace="~{fragments :: head('Course details')}"></head>
+    <body>
+        <header th:replace="~{fragments :: header}"></header>
+        <main id="main">
+            <section
+                th:replace="~{fragments :: banner(${recordId == null ? 'Create a Course' : 'Edit Course'}, 'Keep catalog information clear and current.')} "
+            ></section>
+            <section class="shell content">
+                <div class="form-panel panel">
+                    <div th:replace="~{fragments :: messages}"></div>
+                    <!-- Thymeleaf shows validation errors beside the fields and adds the CSRF token -->
+                    <form
+                        th:action="${recordId == null} ? @{/admin/courses/new} : @{/admin/courses/{id}/edit(id=${recordId})}"
+                        th:object="${courseForm}"
+                        method="post"
+                    >
+                        <p class="muted">All fields except description are required.</p>
+                        <label for="courseCode">Course code</label>
+                        <input id="courseCode" th:field="*{courseCode}" maxlength="32" required placeholder="SFWE510" />
+                        <p class="field-error" th:errors="*{courseCode}"></p>
+                        <label for="title">Course title</label>
+                        <input id="title" th:field="*{title}" maxlength="160" required />
+                        <p class="field-error" th:errors="*{title}"></p>
+                        <label for="credits">Credits</label>
+                        <input id="credits" th:field="*{credits}" type="number" min="1" max="6" required />
+                        <p class="field-error" th:errors="*{credits}"></p>
+                        <label for="description">
+                            Description
+                            <span class="muted">(optional)</span>
+                        </label>
+                        <textarea id="description" th:field="*{description}" maxlength="2000" rows="5"></textarea>
+                        <p class="field-error" th:errors="*{description}"></p>
+                        <div class="form-actions">
+                            <button class="button" type="submit">Save course</button>
+                            <a th:href="@{/admin/courses}">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </section>
+        </main>
+        <footer th:replace="~{fragments :: footer}"></footer>
+    </body>
+</html>

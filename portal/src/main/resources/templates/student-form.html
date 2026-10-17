@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- Use one validated form to add or edit a student -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+    <head th:replace="~{fragments :: head('Student details')}"></head>
+    <body>
+        <header th:replace="~{fragments :: header}"></header>
+        <main id="main">
+            <section
+                th:replace="~{fragments :: banner(${recordId == null ? 'Create a Student' : 'Edit Student'}, 'Maintain the student enrollment record.')} "
+            ></section>
+            <section class="shell content">
+                <div class="form-panel panel">
+                    <div th:replace="~{fragments :: messages}"></div>
+                    <!-- Thymeleaf shows validation errors beside the fields and adds the CSRF token -->
+                    <form
+                        th:action="${recordId == null} ? @{/admin/students/new} : @{/admin/students/{id}/edit(id=${recordId})}"
+                        th:object="${studentForm}"
+                        method="post"
+                    >
+                        <p class="muted">
+                            All fields are required. This form maintains student data; it does not create a login
+                            account.
+                        </p>
+                        <label for="studentNumber">Student number</label>
+                        <input id="studentNumber" th:field="*{studentNumber}" maxlength="32" required />
+                        <p class="field-error" th:errors="*{studentNumber}"></p>
+                        <label for="name">Full name</label>
+                        <input id="name" th:field="*{name}" maxlength="160" required />
+                        <p class="field-error" th:errors="*{name}"></p>
+                        <label for="email">Email address</label>
+                        <input id="email" th:field="*{email}" type="email" maxlength="254" required />
+                        <p class="field-error" th:errors="*{email}"></p>
+                        <div class="form-actions">
+                            <button class="button" type="submit">Save student</button>
+                            <a th:href="@{/admin/students}">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </section>
+        </main>
+        <footer th:replace="~{fragments :: footer}"></footer>
+    </body>
+</html>

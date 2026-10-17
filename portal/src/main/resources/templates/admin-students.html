@@ -1,0 +1,71 @@
+<!doctype html>
+<!-- Let administrators edit student records and open their enrollments -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+    <head th:replace="~{fragments :: head('Manage students')}"></head>
+    <body>
+        <header th:replace="~{fragments :: header}"></header>
+        <main id="main">
+            <section
+                th:replace="~{fragments :: banner('Student Administration', 'Maintain student records and manage enrollments.')} "
+            ></section>
+            <section class="shell content">
+                <div th:replace="~{fragments :: messages}"></div>
+                <div class="section-heading">
+                    <h2>Student Records</h2>
+                    <a class="button" th:href="@{/admin/students/new}">Create student ＋</a>
+                </div>
+                <p class="muted">
+                    Student records and sign-in accounts are separate. New UAccess accounts receive their own student
+                    record at first sign-in.
+                </p>
+                <div class="empty-state" th:if="${students.content.empty}">
+                    <h2>No student records yet</h2>
+                    <p>Create a record or register a project account.</p>
+                </div>
+                <div class="table-wrap" th:unless="${students.content.empty}">
+                    <table>
+                        <caption class="sr-only">Student records</caption>
+                        <thead>
+                            <tr>
+                                <th>Student</th>
+                                <th>Student number</th>
+                                <th>Email</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="student : ${students.content}">
+                                <td>
+                                    <strong th:text="${student.name}"></strong>
+                                </td>
+                                <td th:text="${student.studentNumber}"></td>
+                                <td th:text="${student.email}"></td>
+                                <td>
+                                    <div class="table-actions">
+                                        <a th:href="@{/admin/students/{id}/edit(id=${student.id})}">Edit</a>
+                                        <a th:href="@{/enrollments(studentId=${student.id})}">Enrollments →</a>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <nav class="pagination" aria-label="Student pages">
+                    <a th:if="${students.page > 0}" th:href="@{/admin/students(page=${students.page - 1})}">
+                        ← Previous
+                    </a>
+                    <span
+                        th:text="${'Page ' + (students.page + 1) + ' of ' + T(java.lang.Math).max(1, students.totalPages)}"
+                    ></span>
+                    <a
+                        th:if="${students.page + 1 < students.totalPages}"
+                        th:href="@{/admin/students(page=${students.page + 1})}"
+                    >
+                        Next →
+                    </a>
+                </nav>
+            </section>
+        </main>
+        <footer th:replace="~{fragments :: footer}"></footer>
+    </body>
+</html>

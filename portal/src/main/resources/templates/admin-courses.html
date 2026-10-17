@@ -1,0 +1,94 @@
+<!doctype html>
+<!-- Let administrators search, edit, archive, and reactivate courses -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+    <head th:replace="~{fragments :: head('Manage courses')}"></head>
+    <body>
+        <header th:replace="~{fragments :: header}"></header>
+        <main id="main">
+            <section
+                th:replace="~{fragments :: banner('Course Administration', 'Maintain the catalog and course availability.')} "
+            ></section>
+            <section class="shell content">
+                <div th:replace="~{fragments :: messages}"></div>
+                <div class="section-heading">
+                    <h2>Course Records</h2>
+                    <a class="button" th:href="@{/admin/courses/new}">Create course ＋</a>
+                </div>
+                <form th:action="@{/admin/courses}" class="filter-form" method="get">
+                    <div>
+                        <label for="search">Code or title</label>
+                        <input id="search" name="search" th:value="${search}" maxlength="160" />
+                    </div>
+                    <div>
+                        <label for="active">Availability</label>
+                        <select id="active" name="active">
+                            <option value="true" th:selected="${active}">Active</option>
+                            <option value="false" th:selected="${!active}">Archived</option>
+                        </select>
+                    </div>
+                    <button class="button outline" type="submit">Apply filters</button>
+                </form>
+                <div class="empty-state" th:if="${courses.content.empty}">
+                    <h2>No courses found</h2>
+                    <p>Create a course or change your filters.</p>
+                </div>
+                <div class="table-wrap" th:unless="${courses.content.empty}">
+                    <table>
+                        <caption class="sr-only">Course records</caption>
+                        <thead>
+                            <tr>
+                                <th>Course</th>
+                                <th>Credits</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="course : ${courses.content}">
+                                <td>
+                                    <strong class="table-code" th:text="${course.courseCode}"></strong>
+                                    <span th:text="${course.title}"></span>
+                                </td>
+                                <td th:text="${course.credits}"></td>
+                                <td>
+                                    <span class="badge" th:text="${course.active ? 'Active' : 'Archived'}"></span>
+                                </td>
+                                <td>
+                                    <div class="table-actions">
+                                        <a th:href="@{/admin/courses/{id}/edit(id=${course.id})}">Edit</a>
+                                        <form th:action="@{/admin/courses/{id}/status(id=${course.id})}" method="post">
+                                            <input type="hidden" name="active" th:value="${!course.active}" />
+                                            <button
+                                                class="link-button"
+                                                type="submit"
+                                                th:text="${course.active ? 'Archive' : 'Reactivate'}"
+                                            ></button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <nav class="pagination" aria-label="Course pages">
+                    <a
+                        th:if="${courses.page > 0}"
+                        th:href="@{/admin/courses(active=${active},search=${search},page=${courses.page - 1})}"
+                    >
+                        ← Previous
+                    </a>
+                    <span
+                        th:text="${'Page ' + (courses.page + 1) + ' of ' + T(java.lang.Math).max(1, courses.totalPages)}"
+                    ></span>
+                    <a
+                        th:if="${courses.page + 1 < courses.totalPages}"
+                        th:href="@{/admin/courses(active=${active},search=${search},page=${courses.page + 1})}"
+                    >
+                        Next →
+                    </a>
+                </nav>
+            </section>
+        </main>
+        <footer th:replace="~{fragments :: footer}"></footer>
+    </body>
+</html>
