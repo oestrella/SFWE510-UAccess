@@ -1,0 +1,66 @@
+/* Match the portal colors on Keycloak sign-in, registration, and password reset pages */
+html,
+body {
+    font-family: Arial, Helvetica, sans-serif;
+    color: #10264d;
+}
+.login-pf body {
+    background: #f5f7f9;
+}
+.login-pf-page {
+    padding-top: 50px;
+}
+#kc-header-wrapper {
+    font-family: Georgia, serif;
+    font-size: 37px;
+    text-transform: none;
+    letter-spacing: -1px;
+    color: #10264d;
+    padding-bottom: 20px;
+}
+#kc-header {
+    color: #10264d;
+}
+.card-pf {
+    border: 1px solid #d7dfe7;
+    border-top: 5px solid #ab0520;
+    box-shadow: 0 6px 24px #10264d0b;
+    max-width: 520px;
+}
+h1#kc-page-title {
+    font-family: Georgia, serif;
+    font-size: 28px;
+    color: #10264d;
+}
+.pf-c-button.pf-m-primary,
+.btn-primary {
+    background: #ab0520;
+    background-image: none;
+    border-color: #ab0520;
+    min-height: 44px;
+}
+.pf-c-button.pf-m-primary:hover,
+.btn-primary:hover {
+    background: #850018;
+}
+a {
+    color: #075e9d;
+}
+.project-footer {
+    text-align: center;
+    font-size: 11px;
+    color: #596575;
+    max-width: 520px;
+    margin: 25px auto 0;
+    line-height: 1.65;
+}
+.project-footer strong {
+    color: #10264d;
+}
+.project-footer p {
+    margin: 8px 12px;
+}
+.form-control {
+    min-height: 42px;
+    border-radius: 2px;
+}

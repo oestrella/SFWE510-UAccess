@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 650">
+    <!-- Draw a campus scene with basic shapes; no external image is needed -->
+    <defs>
+        <linearGradient id="sky" x2="0" y2="1">
+            <stop stop-color="#88adc8"/>
+            <stop offset="1" stop-color="#e4d8c3"/>
+        </linearGradient>
+        <linearGradient id="land" x2="0" y2="1">
+            <stop stop-color="#6f888c"/>
+            <stop offset="1" stop-color="#bd927b"/>
+        </linearGradient>
+    </defs>
+    <path fill="url(#sky)" d="M0 0h1600v650H0z"/>
+    <path fill="#8095a7" d="m0 300 110-110 55 30 110-130 70 75 80-120 100 165 65-90 65 75 80-145 110 150 50-70 100 85 80-150 65 90 85-80 150 180 125-95v485H0z"/>
+    <path fill="#657e91" d="m0 340 140-90 150 65 105-115 75 65 125-40 125 60 95-100 165 100 75-65 130 90 125-140 90 100 100-55v435H0z"/>
+    <path fill="url(#land)" d="M0 370q400-65 800-15t800 15v280H0z"/>
+    <g fill="#b47e68" stroke="#725e58" stroke-width="2">
+        <path d="M50 480h280v170H50zM370 430h250v220H370zM690 485h270v165H690zM1010 420h270v230h-270zM1340 460h250v190h-250z"/>
+    </g>
+    <g fill="#e6d9c3">
+        <path d="M40 470h300v15H40zM360 420h270v15H360zM680 475h290v15H680zM1000 410h290v15h-290zM1330 450h270v15h-270z"/>
+    </g>
+    <g fill="#344d60">
+        <path d="M80 510h35v35H80zM145 510h35v35h-35zM210 510h35v35h-35zM275 510h30v35h-30zM400 460h40v45h-40zM470 460h40v45h-40zM540 460h40v45h-40zM400 540h40v45h-40zM470 540h40v45h-40zM540 540h40v45h-40zM720 520h35v40h-35zM785 520h35v40h-35zM850 520h35v40h-35zM915 520h25v40h-25zM1040 450h40v40h-40zM1110 450h40v40h-40zM1180 450h40v40h-40zM1040 530h40v40h-40zM1110 530h40v40h-40zM1180 530h40v40h-40zM1370 490h40v40h-40zM1440 490h40v40h-40zM1510 490h40v40h-40z"/>
+    </g>
+    <g stroke="#535c48" stroke-width="10">
+        <path d="M350 650V480M990 650V490M1300 650V465"/>
+    </g>
+    <g fill="#4e725e">
+        <path d="M350 470q-80-45-100 20 65-15 100 0-25-80 25-85-15 60-25 85 65-70 105-15-75-10-105 15zM990 480q-80-45-100 20 65-15 100 0-25-80 25-85-15 60-25 85 65-70 105-15-75-10-105 15zM1300 455q-80-45-100 20 65-15 100 0-25-80 25-85-15 60-25 85 65-70 105-15-75-10-105 15z"/>
+    </g>
+</svg>
