@@ -1,6 +1,8 @@
 # API guide
 
-An API request has a method (such as GET or POST), an address, and sometimes a JSON body. Use Postman to send these requests; the [Phase 1 demo](phase1-demo.md) walks through them.
+Business endpoints now require a Keycloak bearer token. See the [portal security and Postman guide](portal.md). Health endpoints remain public. Student administration is restricted to ADMIN; enrollment routes also allow the student who owns the record.
+
+An API request has a method (such as GET or POST), an address, and sometimes a JSON body. Use Postman to send these requests; the [portal guide](portal.md) walks through them.
 
 Course requests start with `http://127.0.0.1:8081`. Student and Enrollment requests start with `http://127.0.0.1:8082`. Add a path from the tables below to the appropriate address.
 
@@ -151,3 +153,11 @@ Errors use the JSON `ProblemDetail` format. For example, enrolling the same Stud
 `detail` explains the error, `instance` identifies the request path, and `code` gives a stable name that tests or client code can check. Input validation errors can also include `fields`, which maps invalid field names to readable messages.
 
 Unexpected failures return a general message without database commands, secrets, or internal error traces. Set the `Accept-Language` header to `es` for Spanish error messages. Unsupported languages use English. The error codes stay the same in every language.
+
+## Current student identity
+
+- `GET /api/v1/me`: read the student associated with the token subject.
+- `POST /api/v1/me`: provision that student once, using the verified account name/email. Requires an email-verified account.
+- Ownership is keyed by the signed token subject; matching an existing record's email does not establish ownership.
+
+401 means missing/invalid credentials; 403 means insufficient permission. Administrative examples above require ADMIN.

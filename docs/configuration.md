@@ -2,7 +2,7 @@
 
 Config Server supplies settings to Course and Enrollment. The settings live in the project's `config-repo` folder, outside the application JAR files (packaged Java applications).
 
-See the [README](../README.md) for startup and the [Phase 1 demo](phase1-demo.md) for the banner-change walkthrough.
+See the [README](../README.md) for startup and the [portal guide](portal.md) for the banner-change walkthrough.
 
 ## Profiles and files
 

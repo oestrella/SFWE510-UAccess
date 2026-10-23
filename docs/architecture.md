@@ -1,6 +1,6 @@
 # How the project works
 
-UAccess has three Java services. Follow the [README](../README.md) to start them or the [Phase 1 demo](phase1-demo.md) to try them.
+UAccess has four Java applications: the Thymeleaf portal and the three services below. Keycloak supplies identity and Mailpit captures development email. See the [portal security architecture](portal.md#security-and-service-boundaries). Follow the [README](../README.md) to start them or the [portal guide](portal.md) to try them.
 
 ```mermaid
 flowchart LR
@@ -64,6 +64,6 @@ See the [API guide](api.md) for request examples, [field rules](api.md#field-rul
 
 ## Limits of this phase
 
-Phase 1 covers courses, students, and enrollments. It does not include user login, a user interface, course sections, capacity limits, prerequisites, grades, or billing.
+Phase 1 covers courses, students, and enrollments. The original Phase 1 did not include login or a UI; both are now implemented by the portal and Keycloak. The system still does not include course sections, capacity limits, prerequisites, grades, or billing.
 
 The course is checked before saving. It could be archived between that check and the save; this phase does not coordinate changes across both databases.
