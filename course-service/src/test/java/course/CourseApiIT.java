@@ -94,10 +94,17 @@ class CourseApiIT {
                 new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
                         new org.springframework.core.io.ClassPathResource("demo/seed.sql"));
 
+        String catalogQuery = """
+                SELECT id, course_code, title, description, credits, active
+                FROM courses ORDER BY course_code
+                """;
         seed.execute(jdbc.getDataSource());
-        seed.execute(jdbc.getDataSource());
+        var firstSeed = jdbc.queryForList(catalogQuery);
+        assertEquals(24, firstSeed.size());
+        assertTrue(firstSeed.stream().anyMatch(row -> "SFWE510".equals(row.get("course_code"))));
 
-        assertEquals(2, repository.count());
+        seed.execute(jdbc.getDataSource());
+        assertEquals(firstSeed, jdbc.queryForList(catalogQuery));
         repository.deleteAll();
     }
 

@@ -71,7 +71,7 @@
             <div role="status" class="alert success" th:if="${success}" th:text="${success}"></div>
             <div role="alert" class="alert error" th:if="${error}" th:text="${error}"></div>
         </div>
-        <!-- Include the project disclaimer on every page -->
+        <!-- Show the class project name at the bottom of each page -->
         <footer th:fragment="footer">
             <div class="shell footer-inner">
                 <div class="footer-brand">
@@ -79,7 +79,7 @@
                     <span> UAccess - Final Project: Class Catalog and Enrollment Services.</span>
                 </div>
                 <p>
-                    SFWE 510 Cloud-Native Final Project. Disclaimer: Obviously not part of the official UAccess system.
+                    SFWE 510 Cloud-Native Final Project.
                 </p>
             </div>
         </footer>

@@ -43,11 +43,11 @@ class PortalTest {
 
 
     @Test
-    void publicPagesHaveDisclaimerAndNoBackendDependency() throws Exception {
+    void publicPagesIdentifyProjectAndHaveNoBackendDependency() throws Exception {
         for (String route : List.of("/", "/login", "/forgot-password"))
             mvc.perform(get(route))
                     .andExpect(status().isOk())
-                    .andExpect(content().string(containsString("Not affiliated with")));
+                    .andExpect(content().string(containsString("INDEPENDENT COURSE PROJECT")));
         verifyNoInteractions(api);
     }
 
@@ -125,7 +125,7 @@ class PortalTest {
         for (String route : List.of("/center", "/personal", "/courses", "/enrollments"))
             mvc.perform(get(route).with(student()))
                     .andExpect(status().isOk())
-                    .andExpect(content().string(containsString("Not affiliated with")));
+                    .andExpect(content().string(containsString("INDEPENDENT COURSE PROJECT")));
     }
 
 

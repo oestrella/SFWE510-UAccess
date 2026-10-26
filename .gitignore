@@ -6,4 +6,5 @@
 *.log
 sources/
 tmp/
+.vscode/*
 __pycache__/

@@ -801,7 +801,7 @@ td small {
     display: none;
 }
 
-/* Keep the project disclaimer visible at the bottom of each page */
+/* Keep the project footer at the bottom of each page */
 footer {
     background: var(--paper);
     border-top: 1px solid var(--line);
