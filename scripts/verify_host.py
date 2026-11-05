@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify executable JARs with host JDK 21 and Compose PostgreSQL; restore Compose afterward."""
+"""Verify executable JARs on alternate host ports with the running Compose dev stack."""
 import contextlib
 import os
 from pathlib import Path
@@ -25,17 +25,22 @@ def main():
     # Explicitly read .env here; a host Java process does not do this automatically.
     clean = {k: v for k, v in os.environ.items() if not k.startswith(("COURSE_DB_", "ENROLLMENT_DB_"))
              and k not in {"SPRING_PROFILES_ACTIVE", "CONFIG_SERVER_URL", "CONFIG_REPO_LOCATION", "COURSE_API_URL", "DEMO_ENABLED"}}
-    clean.update({"SPRING_PROFILES_ACTIVE": "dev", "DEMO_ENABLED": "true"})
+    config_port, course_port, enrollment_port = 18071, 18081, 18082
+    config_url = f"http://127.0.0.1:{config_port}"
+    course_url = f"http://127.0.0.1:{course_port}"
+    enrollment_url = f"http://127.0.0.1:{enrollment_port}"
+    clean.update({"SPRING_PROFILES_ACTIVE": "dev", "DEMO_ENABLED": "true",
+                  "CONFIG_SERVER_URL": config_url, "COURSE_API_URL": course_url})
     processes = []
     logs = Path("tmp")
     logs.mkdir(exist_ok=True)
     with contextlib.ExitStack() as stack:
         try:
-            compose("stop", "course-service", "enrollment-service", "config-server")
             compose("up", "-d", "course-db", "enrollment-db", "--wait", "--wait-timeout", "120")
-            for module, prefix, port in [("config-server", None, 8071), ("course-service", "COURSE", 8081),
-                                         ("enrollment-service", "ENROLLMENT", 8082)]:
-                env = dict(clean)
+            for module, prefix, port in [("config-server", None, config_port),
+                                         ("course-service", "COURSE", course_port),
+                                         ("enrollment-service", "ENROLLMENT", enrollment_port)]:
+                env = dict(clean, SERVER_PORT=str(port))
                 # Give each business process only its own database credentials.
                 if prefix:
                     env[prefix + "_DB_USER"] = settings[prefix + "_DB_USER"]
@@ -51,10 +56,10 @@ def main():
                 # Start the next JAR only after this one can actually serve requests.
                 wait_ready([f"http://127.0.0.1:{port}/actuator/health/readiness"], 120)
                 assert process.poll() is None, f"{module} exited; inspect its host log."
-            smoke("http://127.0.0.1:8081", "http://127.0.0.1:8082", "http://127.0.0.1:8071", 120)
+            smoke(course_url, enrollment_url, config_url, 120)
             print("PASS: all three executable JARs run with host JDK 21, PostgreSQL, required Config Server, and full smoke workflow")
         finally:
-            # Stop only the host processes created here and restore the normal Compose demo.
+            # Stop only the host processes created by this check.
             for process in reversed(processes):
                 process.terminate()
                 try:
@@ -62,7 +67,6 @@ def main():
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait(timeout=5)
-            compose("up", "-d", "--no-build", "--wait", "--wait-timeout", "240")
 
 
 if __name__ == "__main__":

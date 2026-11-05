@@ -55,14 +55,14 @@ def main():
         before_course, _ = request("GET", course_path)
         before_student, _ = request("GET", student_path)
         before_enrollment, _ = request("GET", enrollment_path)
-        # Recreate all five containers, preserving their named database volumes.
+        # Recreate the stack, preserving its named database volumes.
         compose("up", "-d", "--no-build", "--force-recreate", "--wait", "--wait-timeout", "240")
         wait_ready(ready)
         after_course, _ = request("GET", course_path)
         after_student, _ = request("GET", student_path)
         after_enrollment, _ = request("GET", enrollment_path)
         assert before_course == after_course and before_student == after_student and before_enrollment == after_enrollment
-        print("PASS: Course, Student, Enrollment, and timestamp survive recreation of all five containers")
+        print("PASS: Course, Student, Enrollment, and timestamp survive stack recreation")
     if args.outage:
         # Perform after persistence because the drop deliberately removes the saved Enrollment.
         compose("stop", "course-service")

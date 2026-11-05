@@ -53,12 +53,11 @@ services:
       # Containers reach each other by Compose DNS, not by host loopback
       CONFIG_SERVER_URL: http://config-server:8071
       IDENTITY_ISSUER: http://localhost:8090/realms/uaccess
-      IDENTITY_JWK_URL: http://keycloak:8080/realms/uaccess/protocol/openid-connect/certs
+      IDENTITY_JWK_URL: http://gateway:8090/realms/uaccess/protocol/openid-connect/certs
       COURSE_DB_URL: jdbc:postgresql://course-db:5432/courses
       COURSE_DB_USER: ${COURSE_DB_USER:?Set COURSE_DB_USER in .env}
       COURSE_DB_PASSWORD: ${COURSE_DB_PASSWORD:?Set COURSE_DB_PASSWORD in .env}
       DEMO_ENABLED: ${DEMO_ENABLED:-false}
-    ports: ["127.0.0.1:8081:8081"]
     # Wait for real readiness checks instead of assuming startup order means ready
     depends_on:
       config-server: {condition: service_healthy}
@@ -74,13 +73,12 @@ services:
       # Containers reach each other by Compose DNS, not by host loopback
       CONFIG_SERVER_URL: http://config-server:8071
       IDENTITY_ISSUER: http://localhost:8090/realms/uaccess
-      IDENTITY_JWK_URL: http://keycloak:8080/realms/uaccess/protocol/openid-connect/certs
+      IDENTITY_JWK_URL: http://gateway:8090/realms/uaccess/protocol/openid-connect/certs
       ENROLLMENT_DB_URL: jdbc:postgresql://enrollment-db:5432/enrollments
       ENROLLMENT_DB_USER: ${ENROLLMENT_DB_USER:?Set ENROLLMENT_DB_USER in .env}
       ENROLLMENT_DB_PASSWORD: ${ENROLLMENT_DB_PASSWORD:?Set ENROLLMENT_DB_PASSWORD in .env}
-      COURSE_API_URL: http://course-service:8081
+      COURSE_API_URL: http://gateway:8081
       DEMO_ENABLED: ${DEMO_ENABLED:-false}
-    ports: ["127.0.0.1:8082:8082"]
     # Wait for real readiness checks instead of assuming startup order means ready
     depends_on:
       config-server: {condition: service_healthy}
@@ -117,11 +115,11 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:?Run scripts/setup-portal.ps1}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Run scripts/setup-portal.ps1}
       KC_HOSTNAME: http://localhost:8090
+      KC_PROXY_HEADERS: xforwarded
       KC_HEALTH_ENABLED: "true"
       PORTAL_CLIENT_SECRET: ${PORTAL_CLIENT_SECRET:?Run scripts/setup-portal.ps1}
       PORTAL_ADMIN_EMAIL: ${PORTAL_ADMIN_EMAIL:?Run scripts/setup-portal.ps1}
       PORTAL_ADMIN_PASSWORD: ${PORTAL_ADMIN_PASSWORD:?Run scripts/setup-portal.ps1}
-    ports: ["127.0.0.1:8090:8080", "[::1]:8090:8080"]
     volumes:
       - ./identity/realm:/opt/keycloak/data/import:ro
       - ./identity/themes/uaccess:/opt/keycloak/themes/uaccess:ro
@@ -142,17 +140,36 @@ services:
       dockerfile: portal/Dockerfile
     environment:
       IDENTITY_PUBLIC_URL: http://localhost:8090
-      IDENTITY_INTERNAL_URL: http://keycloak:8080
+      IDENTITY_INTERNAL_URL: http://gateway:8090
       PORTAL_URL: http://localhost:8080
       PORTAL_CLIENT_SECRET: ${PORTAL_CLIENT_SECRET:?Run scripts/setup-portal.ps1}
-      COURSE_API_URL: http://course-service:8081
-      ENROLLMENT_API_URL: http://enrollment-service:8082
-    ports: ["127.0.0.1:8080:8080", "[::1]:8080:8080"]
+      COURSE_API_URL: http://gateway:8081
+      ENROLLMENT_API_URL: http://gateway:8082
     depends_on:
       keycloak: {condition: service_healthy}
       course-service: {condition: service_healthy}
       enrollment-service: {condition: service_healthy}
     stop_grace_period: 25s
+
+  # Keep the existing local URLs while publishing all app traffic from one gateway.
+  gateway:
+    image: nginx:1.30.8-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "[::1]:8080:8080"
+      - "127.0.0.1:8081:8081"
+      - "127.0.0.1:8082:8082"
+      - "127.0.0.1:8090:8090"
+      - "[::1]:8090:8090"
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      portal: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/gateway-health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
 
 # Each profile keeps its own persistent databases under its Compose project name
 volumes:
