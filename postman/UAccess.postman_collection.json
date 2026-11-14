@@ -21,7 +21,7 @@
         "url": "{{courseBase}}/api/v1/courses",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"courseCode\": \"PM{{runToken}}\",\n  \"title\": \"Fictitious Postman course\",\n  \"description\": \"Demo only\",\n  \"credits\": 3,\n  \"active\": true\n}",
+          "raw": "{\n  \"courseCode\": \"SFWE510-PM{{runToken}}\",\n  \"title\": \"Cloud Native Software Engineering\",\n  \"description\": \"SFWE 510 sample for local Postman verification\",\n  \"credits\": 3,\n  \"active\": true\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -98,7 +98,7 @@
         "url": "{{courseBase}}/api/v1/courses/{{courseId}}",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"courseCode\": \"PM{{runToken}}\",\n  \"title\": \"Updated Postman course\",\n  \"description\": \"Demo only\",\n  \"credits\": 3,\n  \"active\": true\n}",
+          "raw": "{\n  \"courseCode\": \"SFWE510-PM{{runToken}}\",\n  \"title\": \"Cloud Native Software Engineering\",\n  \"description\": \"SFWE 510 sample updated by Postman\",\n  \"credits\": 3,\n  \"active\": true\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -642,7 +642,7 @@
         "url": "{{courseBase}}/api/v1/courses/{{courseId}}",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"courseCode\": \"PM{{runToken}}\",\n  \"title\": \"Fictitious Postman course\",\n  \"description\": \"Demo only\",\n  \"credits\": 3,\n  \"active\": true\n}",
+          "raw": "{\n  \"courseCode\": \"SFWE510-PM{{runToken}}\",\n  \"title\": \"Cloud Native Software Engineering\",\n  \"description\": \"SFWE 510 sample for local Postman verification\",\n  \"credits\": 3,\n  \"active\": true\n}",
           "options": {
             "raw": {
               "language": "json"

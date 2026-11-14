@@ -1,0 +1,2763 @@
+{
+  "info": {
+    "_postman_id": "3281bc71-3305-49f7-84ef-5d638da81c29",
+    "name": "UAccess Phase 2 - security, ownership, and bearer relay",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Tests Phase 2 security through the local NGINX gateway. Import UAccess.phase2.local.postman_environment.json and follow the Postman README. Obtain fresh admin, Student A, and Student B access tokens through the uaccess-postman Authorization Code + PKCE client; paste raw tokens into the three secret environment variables. Run all folders in order. Requests create a unique course, provision the selected verified identities, exercise ownership and bearer relay, drop test enrollments, and archive the test course. Browser registration/recovery and optional service-outage demonstrations are documented separately. The gateway discovers service replicas using Docker DNS. Use the separate Python stress harness to measure load and outage recovery. Redirect following and cookies are disabled to make security assertions reproducible. Tokens and passwords are not supplied, logged, or sent to external hosts."
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "protocolProfileBehavior": {
+    "followRedirects": false,
+    "disableCookies": true
+  },
+  "variable": [
+    {
+      "key": "phase2MalformedToken",
+      "value": "this-is-not-a-signed-jwt",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "00 Public readiness and identity discovery",
+      "description": "Run these without tokens to check the local deployment. OIDC discovery describes authentication; it is not microservice discovery.",
+      "item": [
+        {
+          "name": "Portal readiness is public",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{portalBase}}/actuator/health/readiness",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Ready\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql('UP');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Course readiness is public",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{courseBase}}/actuator/health/readiness",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Ready\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql('UP');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Enrollment readiness is public",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{enrollmentBase}}/actuator/health/readiness",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Ready\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql('UP');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Config Server readiness is public",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{configBase}}/actuator/health/readiness",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Ready\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql('UP');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "OIDC discovery advertises the project realm",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{identityBase}}/realms/{{realm}}/.well-known/openid-configuration",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Issuer and authorization-code support\", function () {",
+                  "    const configuration = pm.response.json();",
+                  "    pm.expect(configuration.issuer).to.eql(pm.environment.get('identityBase') + '/realms/' + pm.environment.get('realm'));",
+                  "    pm.expect(configuration.response_types_supported).to.include('code');",
+                  "    pm.expect(configuration.code_challenge_methods_supported).to.include('S256');",
+                  "    pm.expect(configuration.jwks_uri).to.include('/protocol/openid-connect/certs');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Realm publishes its signing keys",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{identityBase}}/realms/{{realm}}/protocol/openid-connect/certs",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Public signing keys are available\", function () {",
+                  "    const keys = pm.response.json().keys;",
+                  "    pm.expect(keys).to.be.an('array').that.is.not.empty;",
+                  "    pm.expect(keys.some(key => key.use === 'sig' && key.kid && key.kty)).to.eql(true);",
+                  "    pm.expect(keys.every(key => !key.d)).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mailpit captures local registration and reset email",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{mailpitBase}}/api/v1/messages",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Checks inbox availability only. Run scripts/verify_portal.py to verify the registration and password reset emails."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Local inbox is reachable\", function () {",
+                  "    pm.expect(pm.response.json().messages).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 Validate tokens and start a unique test run",
+      "description": "Configure all three raw access tokens first. Local claim checks catch setup mistakes; the services still verify each signed token. This request clears only Phase 2 output IDs.",
+      "item": [
+        {
+          "name": "Administrator can read Course service information",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{courseBase}}/api/v1/info",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Use three different project accounts so ownership checks cannot pass as an admin",
+                  "const tokenNames = ['adminAccessToken', 'studentAAccessToken', 'studentBAccessToken'];",
+                  "const JwtBuffer = require('buffer').Buffer;",
+                  "const claims = {};",
+                  "try {",
+                  "    tokenNames.forEach(function (name) {",
+                  "        const token = pm.environment.get(name);",
+                  "        if (!token || token.startsWith('Bearer ') || token.split('.').length !== 3) {",
+                  "            throw new Error('Set ' + name + ' to a raw access token from Authorization Code + PKCE');",
+                  "        }",
+                  "        claims[name] = JSON.parse(JwtBuffer.from(token.split('.')[1], 'base64').toString('utf8'));",
+                  "        if (!claims[name].sub || claims[name].exp < Date.now() / 1000 + 30) {",
+                  "            throw new Error(name + ' is missing its account ID or expires too soon; obtain a fresh access token');",
+                  "        }",
+                  "        const audience = [].concat(claims[name].aud || []);",
+                  "        if (!audience.includes('uaccess-api')) {",
+                  "            throw new Error(name + ' must come from the uaccess-postman client');",
+                  "        }",
+                  "    });",
+                  "    const adminRoles = (claims.adminAccessToken.realm_access || {}).roles || [];",
+                  "    if (!adminRoles.includes('ADMIN')) {",
+                  "        throw new Error('adminAccessToken must belong to the project administrator');",
+                  "    }",
+                  "    ['studentAAccessToken', 'studentBAccessToken'].forEach(function (name) {",
+                  "        const roles = (claims[name].realm_access || {}).roles || [];",
+                  "        if (!roles.includes('STUDENT') || roles.includes('ADMIN') || claims[name].email_verified !== true) {",
+                  "            throw new Error(name + ' must belong to a verified student without the ADMIN role');",
+                  "        }",
+                  "    });",
+                  "    if (new Set(tokenNames.map(name => claims[name].sub)).size !== 3) {",
+                  "        throw new Error('Use three different accounts for the admin and two students');",
+                  "    }",
+                  "} catch (error) {",
+                  "    // Stop the workflow before any test data is created",
+                  "    pm.execution.setNextRequest(null);",
+                  "    throw error;",
+                  "}",
+                  "",
+                  "// Output IDs are separate from the Phase 1 collection variables",
+                  "pm.environment.set('phase2RunToken', pm.variables.replaceIn('{{$guid}}').replace(/-/g, '').slice(0, 16).toUpperCase());",
+                  "['phase2CourseId', 'phase2StudentAId', 'phase2StudentBId', 'phase2EnrollmentAId',",
+                  "    'phase2OriginalEnrollmentAId', 'phase2EnrollmentBId'].forEach(name => pm.environment.unset(name));",
+                  "const parts = pm.environment.get('studentAAccessToken').split('.');",
+                  "parts[2] = (parts[2][0] === 'A' ? 'B' : 'A') + parts[2].slice(1);",
+                  "pm.variables.set('phase2TamperedToken', parts.join('.'));",
+                  "pm.environment.set('phase2MissingCourseId', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Course service uses the selected profile\", function () {",
+                  "    const info = pm.response.json();",
+                  "    pm.expect(info.service).to.eql('course-service');",
+                  "    pm.expect(info.profiles).to.include(pm.environment.get('expectedProfile'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 API authentication rejects invalid credentials",
+      "description": "Cookie handling is disabled so browser sessions cannot accidentally authenticate a negative test. These tests do not claim to independently prove every JWT claim validator.",
+      "item": [
+        {
+          "name": "Anonymous Course API request is rejected",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{courseBase}}/api/v1/courses",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Anonymous Enrollment API request is rejected",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{enrollmentBase}}/api/v1/me",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Malformed bearer token is rejected",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{courseBase}}/api/v1/courses",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{phase2MalformedToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tampered signed token is rejected by Course",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{courseBase}}/api/v1/courses",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{phase2TamperedToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tampered signed token is rejected by Enrollment",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{enrollmentBase}}/api/v1/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{phase2TamperedToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 Portal registration, recovery, and session boundaries",
+      "description": "Redirects are intentionally not followed. These are HTTP entry-point checks; complete registration, email verification, session login/logout, and password reset in the browser checklist. Bearer API tokens are not portal session cookies.",
+      "item": [
+        {
+          "name": "Public home identifies the project",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{portalBase}}/",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Portal HTML is available\", function () {",
+                  "    pm.expect(pm.response.text()).to.include('UAccess').and.include('INDEPENDENT COURSE PROJECT');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Public sign-in page links to Keycloak",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{portalBase}}/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Sign-in uses the OAuth client\", function () {",
+                  "    pm.expect(pm.response.text()).to.include('/oauth2/authorization/keycloak');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registration entry sends the user to the OIDC registration flow",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{portalBase}}/register",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 302\", function () {",
+                  "    pm.response.to.have.status(302);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Registration keeps the Spring sign-in flow\", function () {",
+                  "    pm.expect(pm.response.headers.get('Location')).to.include('/oauth2/authorization/keycloak?screen=register');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registration redirect carries sign-in state",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{portalBase}}/oauth2/authorization/keycloak?screen=register",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 302\", function () {",
+                  "    pm.response.to.have.status(302);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Keycloak registration endpoint and state\", function () {",
+                  "    pm.expect(pm.response.headers.get('Location')).to.include('/protocol/openid-connect/registrations?').and.include('state=');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign-in redirect carries state and nonce",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{portalBase}}/oauth2/authorization/keycloak",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 302\", function () {",
+                  "    pm.response.to.have.status(302);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Keycloak sign-in endpoint and state\", function () {",
+                  "    pm.expect(pm.response.headers.get('Location')).to.include('/protocol/openid-connect/auth?').and.include('state=').and.include('nonce=');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Password reminder help is public",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{portalBase}}/forgot-password",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Password help explains the reset flow\", function () {",
+                  "    pm.expect(pm.response.text().toLowerCase()).to.include('password').and.include('reset');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Guest cannot open the Student Center",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{portalBase}}/center",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 302\", function () {",
+                  "    pm.response.to.have.status(302);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Guest is sent to sign-in\", function () {",
+                  "    pm.expect(pm.response.headers.get('Location')).to.include('/login');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API bearer token does not create a portal browser session",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{portalBase}}/admin/students",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 302\", function () {",
+                  "    pm.response.to.have.status(302);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"A browser session is required\", function () {",
+                  "    pm.expect(pm.response.headers.get('Location')).to.include('/login');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Anonymous enrollment form POST requires a browser sign-in",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{portalBase}}/enrollments/add",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 302\", function () {",
+                  "    pm.response.to.have.status(302);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Anonymous form cannot bypass sign-in\", function () {",
+                  "    pm.expect(pm.response.headers.get('Location')).to.include('/login');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 Verified identities, roles, and account self-service",
+      "description": "POST /me uses the signed account identity rather than a submitted student ID. Administrator-created student records are not used as proof of account ownership.",
+      "item": [
+        {
+          "name": "Provision the verified Student A identity",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{enrollmentBase}}/api/v1/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentAAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "// Save only a successful response so an error cannot replace an earlier ID",
+                  "if (pm.response.code === 200) {",
+                  "    pm.environment.set(\"phase2StudentAId\", pm.response.json().id);",
+                  "}",
+                  "",
+                  "",
+                  "pm.test(\"Server returns a UUID\", function () {",
+                  "    pm.expect(pm.response.json().id).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Provision the verified Student B identity",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{enrollmentBase}}/api/v1/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentBAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "// Save only a successful response so an error cannot replace an earlier ID",
+                  "if (pm.response.code === 200) {",
+                  "    pm.environment.set(\"phase2StudentBId\", pm.response.json().id);",
+                  "}",
+                  "",
+                  "",
+                  "pm.test(\"Server returns a UUID\", function () {",
+                  "    pm.expect(pm.response.json().id).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Provisioning Student A again reuses its record",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{enrollmentBase}}/api/v1/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentAAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Record ID matches this run\", function () {",
+                  "    pm.expect(pm.response.json().id).to.eql(pm.environment.get(\"phase2StudentAId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Student A can read its own identity",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{enrollmentBase}}/api/v1/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentAAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Record ID matches this run\", function () {",
+                  "    pm.expect(pm.response.json().id).to.eql(pm.environment.get(\"phase2StudentAId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Student cannot list all student records",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{enrollmentBase}}/api/v1/students",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentAAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Student cannot create an administrative student record",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{enrollmentBase}}/api/v1/students",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentAAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentNumber\": \"DENIED{{phase2RunToken}}\",\n  \"name\": \"Must not be created\",\n  \"email\": \"denied{{phase2RunToken}}@example.test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Project admin can open its Account and Password profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{identityBase}}/realms/{{realm}}/account/?userProfileMetadata=true",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Account profile loaded\", function () {",
+                  "    pm.expect(pm.response.json().email).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Student can open its Account and Password profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{identityBase}}/realms/{{realm}}/account/?userProfileMetadata=true",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentAAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Account profile loaded\", function () {",
+                  "    pm.expect(pm.response.json().email).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 Course permissions and enrollment ownership",
+      "description": "Creates a uniquely named course and enrolls the two selected test accounts. Every forbidden operation is checked before cleanup, so ownership tests cannot pass only because a record is missing.",
+      "item": [
+        {
+          "name": "Admin creates this run's course",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{courseBase}}/api/v1/courses",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseCode\": \"SFWE510-P2{{phase2RunToken}}\",\n  \"title\": \"Cloud Native Software Engineering\",\n  \"description\": \"SFWE 510 sample for local Postman verification\",\n  \"credits\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "",
+                  "// Save only a successful response so an error cannot replace an earlier ID",
+                  "if (pm.response.code === 201) {",
+                  "    pm.environment.set(\"phase2CourseId\", pm.response.json().id);",
+                  "}",
+                  "",
+                  "",
+                  "pm.test(\"Server returns a UUID\", function () {",
+                  "    pm.expect(pm.response.json().id).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"New course is active\", function () {",
+                  "    pm.expect(pm.response.json().active).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Student can search the course catalog",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{courseBase}}/api/v1/courses?search=SFWE510-P2{{phase2RunToken}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentAAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Search finds this run's course\", function () {",
+                  "    pm.expect(pm.response.json().content.some(item => item.id === pm.environment.get('phase2CourseId'))).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Student cannot create courses",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{courseBase}}/api/v1/courses",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentAAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseCode\": \"SFWE510-P2{{phase2RunToken}}\",\n  \"title\": \"Cloud Native Software Engineering\",\n  \"description\": \"SFWE 510 sample for local Postman verification\",\n  \"credits\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Student cannot archive courses",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{courseBase}}/api/v1/courses/{{phase2CourseId}}/status",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentAAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Student A enrolls through Enrollment to Course bearer relay",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{enrollmentBase}}/api/v1/students/{{phase2StudentAId}}/enrollments",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentAAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Course requires a signed bearer token. This request succeeds only when Enrollment forwards the caller's token for the course validation call. It is behavioral evidence of relay, not a packet trace.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": \"{{phase2CourseId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "",
+                  "// Save only a successful response so an error cannot replace an earlier ID",
+                  "if (pm.response.code === 201) {",
+                  "    pm.environment.set(\"phase2EnrollmentAId\", pm.response.json().id);",
+                  "}",
+                  "",
+                  "",
+                  "pm.test(\"Server returns a UUID\", function () {",
+                  "    pm.expect(pm.response.json().id).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Enrollment belongs to Student A\", function () {",
+                  "    pm.expect(pm.response.json().studentId).to.eql(pm.environment.get('phase2StudentAId'));",
+                  "    pm.expect(pm.response.json().courseId).to.eql(pm.environment.get('phase2CourseId'));",
+                  "});",
+                  "",
+                  "",
+                  "if (pm.response.code === 201) {",
+                  "    pm.environment.set('phase2OriginalEnrollmentAId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Duplicate enrollment is rejected",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{enrollmentBase}}/api/v1/students/{{phase2StudentAId}}/enrollments",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentAAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": \"{{phase2CourseId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Stable problem code: ALREADY_ENROLLED\", function () {",
+                  "    const problem = pm.response.json();",
+                  "    pm.expect(problem.code).to.eql(\"ALREADY_ENROLLED\");",
+                  "    pm.expect(problem.status).to.eql(pm.response.code);",
+                  "    pm.expect(problem.detail).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Student A can read its own enrollment",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{enrollmentBase}}/api/v1/students/{{phase2StudentAId}}/enrollments/{{phase2EnrollmentAId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentAAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Record ID matches this run\", function () {",
+                  "    pm.expect(pm.response.json().id).to.eql(pm.environment.get(\"phase2EnrollmentAId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Student B cannot read Student A enrollment",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{enrollmentBase}}/api/v1/students/{{phase2StudentAId}}/enrollments/{{phase2EnrollmentAId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentBAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Stable problem code: ACCESS_DENIED\", function () {",
+                  "    const problem = pm.response.json();",
+                  "    pm.expect(problem.code).to.eql(\"ACCESS_DENIED\");",
+                  "    pm.expect(problem.status).to.eql(pm.response.code);",
+                  "    pm.expect(problem.detail).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Student B cannot drop Student A enrollment",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{enrollmentBase}}/api/v1/students/{{phase2StudentAId}}/enrollments/{{phase2EnrollmentAId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentBAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Stable problem code: ACCESS_DENIED\", function () {",
+                  "    const problem = pm.response.json();",
+                  "    pm.expect(problem.code).to.eql(\"ACCESS_DENIED\");",
+                  "    pm.expect(problem.status).to.eql(pm.response.code);",
+                  "    pm.expect(problem.detail).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Student B cannot list Student A enrollments",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{enrollmentBase}}/api/v1/students/{{phase2StudentAId}}/enrollments",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentBAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Stable problem code: ACCESS_DENIED\", function () {",
+                  "    const problem = pm.response.json();",
+                  "    pm.expect(problem.code).to.eql(\"ACCESS_DENIED\");",
+                  "    pm.expect(problem.status).to.eql(pm.response.code);",
+                  "    pm.expect(problem.detail).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Student A cannot enroll on behalf of Student B",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{enrollmentBase}}/api/v1/students/{{phase2StudentBId}}/enrollments",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentAAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": \"{{phase2CourseId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Stable problem code: ACCESS_DENIED\", function () {",
+                  "    const problem = pm.response.json();",
+                  "    pm.expect(problem.code).to.eql(\"ACCESS_DENIED\");",
+                  "    pm.expect(problem.status).to.eql(pm.response.code);",
+                  "    pm.expect(problem.detail).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin can read Student A enrollment",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{enrollmentBase}}/api/v1/students/{{phase2StudentAId}}/enrollments/{{phase2EnrollmentAId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Record ID matches this run\", function () {",
+                  "    pm.expect(pm.response.json().id).to.eql(pm.environment.get(\"phase2EnrollmentAId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Student B can enroll its own account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{enrollmentBase}}/api/v1/students/{{phase2StudentBId}}/enrollments",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentBAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": \"{{phase2CourseId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "",
+                  "// Save only a successful response so an error cannot replace an earlier ID",
+                  "if (pm.response.code === 201) {",
+                  "    pm.environment.set(\"phase2EnrollmentBId\", pm.response.json().id);",
+                  "}",
+                  "",
+                  "",
+                  "pm.test(\"Server returns a UUID\", function () {",
+                  "    pm.expect(pm.response.json().id).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin can read Student B enrollment",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{enrollmentBase}}/api/v1/students/{{phase2StudentBId}}/enrollments/{{phase2EnrollmentBId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Record ID matches this run\", function () {",
+                  "    pm.expect(pm.response.json().id).to.eql(pm.environment.get(\"phase2EnrollmentBId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 Token relay behavior and cleanup",
+      "description": "Drops only enrollments created by this run and archives its unique course. Student records and archived courses remain because the APIs do not support deleting them.",
+      "item": [
+        {
+          "name": "Admin archives the course",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{courseBase}}/api/v1/courses/{{phase2CourseId}}/status",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Course is archived\", function () {",
+                  "    pm.expect(pm.response.json().active).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Student A enrollment survives course archival",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{enrollmentBase}}/api/v1/students/{{phase2StudentAId}}/enrollments/{{phase2EnrollmentAId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentAAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Record ID matches this run\", function () {",
+                  "    pm.expect(pm.response.json().id).to.eql(pm.environment.get(\"phase2EnrollmentAId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Student A can drop its own enrollment",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{enrollmentBase}}/api/v1/students/{{phase2StudentAId}}/enrollments/{{phase2EnrollmentAId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentAAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Drop returns an empty body\", function () {",
+                  "    pm.expect(pm.response.text()).to.eql('');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Archived course blocks a new enrollment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{enrollmentBase}}/api/v1/students/{{phase2StudentAId}}/enrollments",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentAAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": \"{{phase2CourseId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Stable problem code: COURSE_INACTIVE\", function () {",
+                  "    const problem = pm.response.json();",
+                  "    pm.expect(problem.code).to.eql(\"COURSE_INACTIVE\");",
+                  "    pm.expect(problem.status).to.eql(pm.response.code);",
+                  "    pm.expect(problem.detail).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin reactivates the course",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{courseBase}}/api/v1/courses/{{phase2CourseId}}/status",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Course is active again\", function () {",
+                  "    pm.expect(pm.response.json().active).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Signed relay preserves Course not-found result",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{enrollmentBase}}/api/v1/students/{{phase2StudentAId}}/enrollments",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentAAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "A signed call reaches Course and returns its missing-course result; a failed authentication relay would become COURSE_UNAVAILABLE instead.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": \"{{phase2MissingCourseId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Stable problem code: COURSE_NOT_FOUND\", function () {",
+                  "    const problem = pm.response.json();",
+                  "    pm.expect(problem.code).to.eql(\"COURSE_NOT_FOUND\");",
+                  "    pm.expect(problem.status).to.eql(pm.response.code);",
+                  "    pm.expect(problem.detail).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Student A can enroll again after a drop",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{enrollmentBase}}/api/v1/students/{{phase2StudentAId}}/enrollments",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentAAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": \"{{phase2CourseId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "",
+                  "// Save only a successful response so an error cannot replace an earlier ID",
+                  "if (pm.response.code === 201) {",
+                  "    pm.environment.set(\"phase2EnrollmentAId\", pm.response.json().id);",
+                  "}",
+                  "",
+                  "",
+                  "pm.test(\"Server returns a UUID\", function () {",
+                  "    pm.expect(pm.response.json().id).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Re-enrollment has a new ID\", function () {",
+                  "    pm.expect(pm.response.json().id).not.to.eql(pm.environment.get('phase2OriginalEnrollmentAId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cleanup Student A test enrollment",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{enrollmentBase}}/api/v1/students/{{phase2StudentAId}}/enrollments/{{phase2EnrollmentAId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentAAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cleanup Student B test enrollment",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{enrollmentBase}}/api/v1/students/{{phase2StudentBId}}/enrollments/{{phase2EnrollmentBId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentBAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cleanup archives the disposable test course",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{courseBase}}/api/v1/courses/{{phase2CourseId}}/status",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Test course is archived\", function () {",
+                  "    pm.expect(pm.response.json().active).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 External configuration profiles",
+      "description": "Reads both profile definitions without switching a running service or changing configuration. Config Server is local-only in this demonstration.",
+      "item": [
+        {
+          "name": "Admin can read Enrollment service information",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{enrollmentBase}}/api/v1/info",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"Enrollment service uses the selected profile\", function () {",
+                  "    pm.expect(pm.response.json().service).to.eql('enrollment-service');",
+                  "    pm.expect(pm.response.json().profiles).to.include(pm.environment.get('expectedProfile'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "course-service dev external configuration",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{configBase}}/course-service/dev",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"External profile has the expected banner and exposure\", function () {",
+                  "    const configuration = pm.response.json();",
+                  "    pm.expect(configuration.name).to.eql(\"course-service\");",
+                  "    pm.expect(configuration.profiles).to.include(\"dev\");",
+                  "    const effective = {};",
+                  "    // Earlier property sources have higher priority",
+                  "    configuration.propertySources.forEach(function (entry) {",
+                  "        Object.keys(entry.source).forEach(function (key) {",
+                  "            if (!(key in effective)) {",
+                  "                effective[key] = entry.source[key];",
+                  "            }",
+                  "        });",
+                  "    });",
+                  "    pm.expect(effective['uaccess.banner']).to.eql(\"UAccess course-service DEV\");",
+                  "    pm.expect(effective['management.endpoints.web.exposure.include']).to.eql(\"health,info,refresh\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "course-service prod external configuration",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{configBase}}/course-service/prod",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"External profile has the expected banner and exposure\", function () {",
+                  "    const configuration = pm.response.json();",
+                  "    pm.expect(configuration.name).to.eql(\"course-service\");",
+                  "    pm.expect(configuration.profiles).to.include(\"prod\");",
+                  "    const effective = {};",
+                  "    // Earlier property sources have higher priority",
+                  "    configuration.propertySources.forEach(function (entry) {",
+                  "        Object.keys(entry.source).forEach(function (key) {",
+                  "            if (!(key in effective)) {",
+                  "                effective[key] = entry.source[key];",
+                  "            }",
+                  "        });",
+                  "    });",
+                  "    pm.expect(effective['uaccess.banner']).to.eql(\"UAccess course-service PROD\");",
+                  "    pm.expect(effective['management.endpoints.web.exposure.include']).to.eql(\"health,info\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "enrollment-service dev external configuration",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{configBase}}/enrollment-service/dev",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"External profile has the expected banner and exposure\", function () {",
+                  "    const configuration = pm.response.json();",
+                  "    pm.expect(configuration.name).to.eql(\"enrollment-service\");",
+                  "    pm.expect(configuration.profiles).to.include(\"dev\");",
+                  "    const effective = {};",
+                  "    // Earlier property sources have higher priority",
+                  "    configuration.propertySources.forEach(function (entry) {",
+                  "        Object.keys(entry.source).forEach(function (key) {",
+                  "            if (!(key in effective)) {",
+                  "                effective[key] = entry.source[key];",
+                  "            }",
+                  "        });",
+                  "    });",
+                  "    pm.expect(effective['uaccess.banner']).to.eql(\"UAccess enrollment-service DEV\");",
+                  "    pm.expect(effective['management.endpoints.web.exposure.include']).to.eql(\"health,info,refresh\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "enrollment-service prod external configuration",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{configBase}}/enrollment-service/prod",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "",
+                  "pm.test(\"External profile has the expected banner and exposure\", function () {",
+                  "    const configuration = pm.response.json();",
+                  "    pm.expect(configuration.name).to.eql(\"enrollment-service\");",
+                  "    pm.expect(configuration.profiles).to.include(\"prod\");",
+                  "    const effective = {};",
+                  "    // Earlier property sources have higher priority",
+                  "    configuration.propertySources.forEach(function (entry) {",
+                  "        Object.keys(entry.source).forEach(function (key) {",
+                  "            if (!(key in effective)) {",
+                  "                effective[key] = entry.source[key];",
+                  "            }",
+                  "        });",
+                  "    });",
+                  "    pm.expect(effective['uaccess.banner']).to.eql(\"UAccess enrollment-service PROD\");",
+                  "    pm.expect(effective['management.endpoints.web.exposure.include']).to.eql(\"health,info\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

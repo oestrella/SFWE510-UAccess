@@ -70,25 +70,26 @@ def smoke(course, enrollment, config, timeout):
     courses = course + "/api/v1/courses"
     students = enrollment + "/api/v1/students"
     course_body = {
-        "courseCode": " smoke" + token + " ",
-        "title": "Fictitious smoke course",
+        "courseCode": " sfwe510-smoke" + token + " ",
+        "title": "Cloud Native Software Engineering",
         "credits": 3,
     }
     created, headers = request("POST", courses, 201, course_body)
     course_id = created["id"]
     uuid.UUID(course_id)
     assert headers["Location"].endswith(course_id) and created["active"] is True
-    assert created["courseCode"] == "SMOKE" + token
+    assert created["courseCode"] == "SFWE510-SMOKE" + token
     request("POST", courses, 409, course_body)
     request("POST", courses, 400, dict(course_body, credits=9))
     updated_course = dict(
-        course_body, title="Updated smoke course", description="Demo only", active=True
+        course_body, description="SFWE 510 sample updated by the smoke test", active=True
     )
     request("PUT", courses + "/" + course_id, 200, updated_course)
     read_course, _ = request("GET", courses + "/" + course_id)
-    assert read_course["title"] == "Updated smoke course"
+    assert read_course["title"] == "Cloud Native Software Engineering"
+    assert read_course["description"] == updated_course["description"]
     assert read_course["_links"]["self"]["href"].endswith(course_id)
-    catalog, _ = request("GET", courses + "?search=SMOKE" + token)
+    catalog, _ = request("GET", courses + "?search=SFWE510-SMOKE" + token)
     assert catalog["totalElements"] == 1 and catalog["content"][0]["id"] == course_id
     request("GET", courses + "?size=101", 400)
     request("GET", courses + "/not-a-uuid", 400)
@@ -158,9 +159,9 @@ def smoke(course, enrollment, config, timeout):
     assert inactive["code"] == "COURSE_INACTIVE"
     current, _ = request("GET", path)
     assert current["totalElements"] == 1
-    catalog, _ = request("GET", courses + "?search=SMOKE" + token)
+    catalog, _ = request("GET", courses + "?search=SFWE510-SMOKE" + token)
     assert catalog["totalElements"] == 0
-    catalog, _ = request("GET", courses + "?active=false&search=SMOKE" + token)
+    catalog, _ = request("GET", courses + "?active=false&search=SFWE510-SMOKE" + token)
     assert catalog["totalElements"] == 1
     request("DELETE", path + "/" + old_id, 204)
     request("DELETE", path + "/" + old_id, 404)
@@ -169,24 +170,14 @@ def smoke(course, enrollment, config, timeout):
     assert joined["id"] != old_id
 
 
-    # Also demonstrate concurrent registration against the complete Compose stack
-    def race():
-        req = urllib.request.Request(
-            wrong_path,
-            data=json.dumps(registration).encode(),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        try:
-            response = urllib.request.urlopen(req, timeout=10)
-        except urllib.error.HTTPError as error:
-            response = error
-        with response:
-            return response.code
+    # Use the authenticated request path for both concurrent attempts
+    def race(_):
+        body, _ = request("POST", wrong_path, (201, 409), registration)
+        return body.get("code", "CREATED")
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as workers:
-        results = list(workers.map(lambda _: race(), range(2)))
-    assert sorted(results) == [201, 409], results
+        results = list(workers.map(race, range(2)))
+    assert sorted(results) == ["ALREADY_ENROLLED", "CREATED"], results
     other_list, _ = request("GET", wrong_path)
     assert other_list["totalElements"] == 1
     print(

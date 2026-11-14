@@ -219,7 +219,7 @@ def main():
         + ", heading="
         + str(re.findall(r"<h1[^>]*>(.*?)</h1>", source, re.S))
     )
-    assert "Not affiliated with" in source
+    assert "INDEPENDENT COURSE PROJECT" in source
     assert (
         student.request(PORTAL + "/admin/courses")[0] == 403
     ), "Student entered administrator area"
@@ -235,14 +235,15 @@ def main():
     verify_account(student)
     print("PASS: administrator and student Account & Password access")
     _, _, form = admin.request(PORTAL + "/admin/courses/new")
-    code = "PORTAL" + run.upper()
+    # Keep each test separate while using a course from the supplied list
+    code = "SFWE510-PORTAL" + run.upper()
     status, _, source = admin.submit(
         form,
         "/admin/courses/new",
         {
             "courseCode": code,
-            "title": "Portal verification course",
-            "description": "Disposable local test course",
+            "title": "Cloud Native Software Engineering",
+            "description": "SFWE 510 sample for portal verification",
             "credits": "3",
         },
     )
