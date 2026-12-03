@@ -22,7 +22,8 @@ class HttpCourseClientTest {
 
         // Use short connection and response time limits so failure tests finish quickly
         client = new HttpCourseClient(new CourseApiProperties(URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
-                Duration.ofMillis(100), Duration.ofMillis(150)));
+                Duration.ofMillis(100), Duration.ofMillis(150)),
+                org.springframework.web.client.RestClient.builder());
     }
 
     // Close the server after each test so its port and connections are released

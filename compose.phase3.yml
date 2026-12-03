@@ -1,0 +1,40 @@
+# Add JMS and traces to either local Compose profile.
+x-tracing: &tracing
+  TRACING_ENABLED: "true"
+  TRACING_SAMPLING: "${TRACING_SAMPLING:-0.1}"
+  TRACING_ENDPOINT: http://jaeger:4318/v1/traces
+
+services:
+  course-service:
+    environment: *tracing
+  portal:
+    environment: *tracing
+  enrollment-service:
+    environment:
+      <<: *tracing
+      MESSAGING_ENABLED: "true"
+      ARTEMIS_BROKER_URL: "tcp://artemis:61616?callTimeout=2000&reconnectAttempts=0&initialConnectAttempts=1"
+      ARTEMIS_USER: "${ARTEMIS_USER:-uaccess}"
+      ARTEMIS_PASSWORD: "${ARTEMIS_PASSWORD:-local-uaccess-only}"
+  artemis:
+    image: apache/activemq-artemis:2.44.0-alpine@sha256:1bce124d2324faeb1253e2db4bb68d64decf46412ecfd8d9ef46c08b1b4af5b4
+    environment:
+      ARTEMIS_USER: "${ARTEMIS_USER:-uaccess}"
+      ARTEMIS_PASSWORD: "${ARTEMIS_PASSWORD:-local-uaccess-only}"
+      ANONYMOUS_LOGIN: "false"
+    volumes:
+      - artemis-data:/var/lib/artemis-instance
+    healthcheck:
+      test: ["CMD", "nc", "-z", "-w", "2", "127.0.0.1", "61616"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0@sha256:3823829974ccfc2485d2e48b165579091f32295022ae80ca49704e2f4834116e
+    command: ["--config", "/etc/jaeger/jaeger.yml"]
+    volumes:
+      - ./observability/jaeger.yml:/etc/jaeger/jaeger.yml:ro
+    ports: ["127.0.0.1:16686:16686"]
+
+volumes:
+  artemis-data:

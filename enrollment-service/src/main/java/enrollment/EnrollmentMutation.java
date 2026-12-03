@@ -11,8 +11,12 @@ class EnrollmentMutation {
     private final EnrollmentRepository enrollments;
     private final StudentService students;
 
-    EnrollmentMutation(EnrollmentRepository enrollments, StudentService students) {
-        this.enrollments = enrollments; this.students = students;
+    private final EnrollmentEvents events;
+
+    EnrollmentMutation(EnrollmentRepository enrollments, StudentService students, EnrollmentEvents events) {
+        this.enrollments = enrollments;
+        this.students = students;
+        this.events = events;
     }
 
     // Only local work runs in this transaction. The upstream check has already completed.
@@ -21,7 +25,9 @@ class EnrollmentMutation {
         students.get(studentId);
         if (enrollments.existsByStudentIdAndCourseId(studentId, courseId)) throw new ApiException(409, "ALREADY_ENROLLED");
         // The database unique constraint also catches duplicates when requests arrive together.
-        return EnrollmentResponse.from(enrollments.saveAndFlush(new Enrollment(studentId, courseId)));
+        Enrollment enrollment = enrollments.saveAndFlush(new Enrollment(studentId, courseId));
+        events.record(enrollment);
+        return EnrollmentResponse.from(enrollment);
     }
 
     @Transactional

@@ -9,6 +9,10 @@
   <artifactId>course-service</artifactId>
   <!-- These starters provide the framework pieces used by this service -->
   <dependencies>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-opentelemetry</artifactId>
+    </dependency>
     <!-- Check Keycloak access tokens before handling API requests -->
     <dependency>
       <groupId>org.springframework.boot</groupId>

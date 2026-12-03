@@ -13,14 +13,14 @@ class HttpCourseClient implements CourseClient {
     private final RestClient client;
 
 
-    HttpCourseClient(CourseApiProperties settings) {
+    HttpCourseClient(CourseApiProperties settings, RestClient.Builder builder) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
 
         // Stop waiting after the configured time if the Course service is slow
         factory.setConnectTimeout(settings.connectTimeout());
         factory.setReadTimeout(settings.readTimeout());
         client =
-                RestClient.builder()
+                builder
                         .baseUrl(settings.baseUrl().toString())
                         .requestFactory(factory)
                         .build();

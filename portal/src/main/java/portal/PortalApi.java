@@ -52,6 +52,7 @@ class PortalApi {
     // Set short wait limits and attach the signed-in user's access token
     PortalApi(
             OAuth2AuthorizedClientManager manager,
+            RestClient.Builder restClientBuilder,
             @Value("${uaccess.course-url}") String courseUrl,
             @Value("${uaccess.enrollment-url}") String enrollmentUrl) {
         var factory =
@@ -59,7 +60,7 @@ class PortalApi {
                         HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build());
         factory.setReadTimeout(Duration.ofSeconds(5));
         var builder =
-                RestClient.builder()
+                restClientBuilder
                         .requestFactory(factory)
                         .requestInterceptor(
                                 (request, body, execution) -> {

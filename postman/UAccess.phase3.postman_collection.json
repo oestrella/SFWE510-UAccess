@@ -1,0 +1,286 @@
+{
+  "info": {
+    "name": "UAccess messaging and tracing",
+    "description": "Run once in order with a fresh administrator bearer token. Creates one test student and course, checks a JMS receipt and trace ID, then drops the enrollment and archives the course. In Jaeger, open the trace saved in the p3TraceId collection variable.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{adminAccessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "Gateway readiness",
+      "request": {
+        "method": "GET",
+        "url": "{{portalBase}}/gateway-health",
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Gateway is ready', () => pm.expect(pm.response.json().status).to.eql('UP'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject an anonymous API request",
+      "request": {
+        "method": "GET",
+        "url": "{{enrollmentBase}}/api/v1/students",
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create demo course",
+      "request": {
+        "method": "POST",
+        "url": "{{courseBase}}/api/v1/courses",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"courseCode\": \"SFWE510-P3{{p3RunId}}\",\n  \"title\": \"Enrollment messaging test\",\n  \"credits\": 3\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('p3RunId', pm.variables.replaceIn('{{$guid}}').replace(/-/g, '').slice(0, 12));",
+              "pm.collectionVariables.set('p3ReceiptAttempts', 0);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('p3CourseId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create demo student",
+      "request": {
+        "method": "POST",
+        "url": "{{enrollmentBase}}/api/v1/students",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"studentNumber\": \"P3{{p3RunId}}\",\n  \"name\": \"Phase 3 test student\",\n  \"email\": \"p3-{{p3RunId}}@example.test\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('p3StudentId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Enroll with a sampled trace",
+      "request": {
+        "method": "POST",
+        "url": "{{enrollmentBase}}/api/v1/students/{{p3StudentId}}/enrollments",
+        "header": [
+          {
+            "key": "traceparent",
+            "value": "{{p3Traceparent}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"courseId\": \"{{p3CourseId}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const traceId = pm.variables.replaceIn('{{$guid}}').replace(/-/g, '');",
+              "const parentId = pm.variables.replaceIn('{{$guid}}').replace(/-/g, '').slice(0, 16);",
+              "pm.collectionVariables.set('p3TraceId', traceId);",
+              "pm.collectionVariables.set('p3Traceparent', '00-' + traceId + '-' + parentId + '-01');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('p3EnrollmentId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject duplicate enrollment",
+      "request": {
+        "method": "POST",
+        "url": "{{enrollmentBase}}/api/v1/students/{{p3StudentId}}/enrollments",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"courseId\": \"{{p3CourseId}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify JMS delivery",
+      "request": {
+        "method": "GET",
+        "url": "{{enrollmentBase}}/api/v1/enrollment-events/{{p3EnrollmentId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const attempt = Number(pm.collectionVariables.get('p3ReceiptAttempts') || 0);",
+              "if (pm.response.code === 404 && attempt < 30) {",
+              "    pm.collectionVariables.set('p3ReceiptAttempts', attempt + 1);",
+              "    setTimeout(() => pm.execution.setNextRequest(pm.info.requestName), 250);",
+              "} else {",
+              "    pm.test('JMS receipt is available', () => pm.response.to.have.status(200));",
+              "    if (pm.response.code === 200) {",
+              "        const receipt = pm.response.json();",
+              "        pm.test('Receipt matches the enrollment, course, and sampled HTTP trace', () => {",
+              "            pm.expect(receipt.eventId).to.be.a('string');",
+              "            pm.expect(receipt.enrollmentId).to.eql(pm.collectionVariables.get('p3EnrollmentId'));",
+              "            pm.expect(receipt.courseId).to.eql(pm.collectionVariables.get('p3CourseId'));",
+              "            pm.expect(receipt.traceId).to.eql(pm.collectionVariables.get('p3TraceId'));",
+              "        });",
+              "    }",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Drop test enrollment",
+      "request": {
+        "method": "DELETE",
+        "url": "{{enrollmentBase}}/api/v1/students/{{p3StudentId}}/enrollments/{{p3EnrollmentId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Archive test course",
+      "request": {
+        "method": "PATCH",
+        "url": "{{courseBase}}/api/v1/courses/{{p3CourseId}}/status",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"active\": false\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
