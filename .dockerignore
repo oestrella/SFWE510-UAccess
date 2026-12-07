@@ -4,7 +4,8 @@
 .env
 .env.*
 sources
-config-repo
+tmp
+# The Heroku app image embeds the tracked configuration templates.
 docs
 postman
 scripts

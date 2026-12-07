@@ -1,0 +1,81 @@
+name: Deploy to Heroku
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: uaccess-heroku
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      WEB_APP: ${{ vars.HEROKU_WEB_APP }}
+      IDENTITY_APP: ${{ vars.HEROKU_IDENTITY_APP }}
+      WEB_URL: ${{ vars.HEROKU_WEB_URL }}
+      IDENTITY_URL: ${{ vars.HEROKU_IDENTITY_URL }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Build and release app images
+        shell: bash
+        env:
+          HEROKU_EMAIL: ${{ vars.HEROKU_EMAIL }}
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+        run: |
+          set -euo pipefail
+          : "${HEROKU_EMAIL:?Set the HEROKU_EMAIL repository variable}"
+          : "${HEROKU_API_KEY:?Set the HEROKU_API_KEY repository secret}"
+          if [[ ! $WEB_APP =~ ^[a-z][a-z0-9-]+$ || ! $IDENTITY_APP =~ ^[a-z][a-z0-9-]+$ || $WEB_APP == "$IDENTITY_APP" ]]; then
+            echo "::error::Set HEROKU_WEB_APP and HEROKU_IDENTITY_APP to distinct app names"
+            exit 1
+          fi
+          if [[ ! $WEB_URL =~ ^https://[a-zA-Z0-9.-]+$ || ! $IDENTITY_URL =~ ^https://[a-zA-Z0-9.-]+$ ]]; then
+            echo "::error::Set the public HTTPS origins without trailing slashes"
+            exit 1
+          fi
+
+          printf '%s' "$HEROKU_API_KEY" | docker login registry.heroku.com --username "$HEROKU_EMAIL" --password-stdin
+          for app in "$IDENTITY_APP" "$WEB_APP"; do
+            stack=$(curl --fail --silent --show-error \
+              --header 'Accept: application/vnd.heroku+json; version=3' \
+              --header "Authorization: Bearer $HEROKU_API_KEY" \
+              "https://api.heroku.com/apps/$app" | jq -er '.build_stack.name // .stack.name')
+            if [[ $stack != container ]]; then
+              echo "::error::$app must use the container stack"
+              exit 1
+            fi
+          done
+
+          build_image() {
+            local app=$1 dockerfile=$2
+            docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
+              --file "$dockerfile" --tag "registry.heroku.com/$app/web" \
+              --output type=image,push=true,oci-mediatypes=false \
+              --metadata-file "$RUNNER_TEMP/$app.json" .
+          }
+
+          release_image() {
+            local app=$1 image_id
+            image_id=$(jq -er '."containerimage.config.digest" | select(test("^sha256:[a-f0-9]{64}$"))' "$RUNNER_TEMP/$app.json")
+            jq -nc --arg image "$image_id" '{updates:[{type:"web",docker_image:$image}]}' |
+              curl --fail --silent --show-error --request PATCH \
+                --header 'Accept: application/vnd.heroku+json; version=3.docker-releases' \
+                --header 'Content-Type: application/json' \
+                --header "Authorization: Bearer $HEROKU_API_KEY" \
+                --data-binary @- "https://api.heroku.com/apps/$app/formation" > /dev/null
+          }
+
+          build_image "$IDENTITY_APP" deploy/heroku/identity.Dockerfile
+          build_image "$WEB_APP" deploy/heroku/app.Dockerfile
+          release_image "$IDENTITY_APP"
+          curl --fail --silent --show-error --retry 24 --retry-all-errors --retry-delay 5 --max-time 10 \
+            "$IDENTITY_URL/realms/uaccess/.well-known/openid-configuration" |
+            jq -e --arg issuer "$IDENTITY_URL/realms/uaccess" '.issuer == $issuer' > /dev/null
+          release_image "$WEB_APP"
+          curl --fail --silent --show-error --retry 24 --retry-all-errors --retry-delay 5 --max-time 10 \
+            "$WEB_URL/gateway-health" | jq -e '.status == "UP"' > /dev/null
