@@ -32,4 +32,5 @@ Maven uses JDK 21 and Docker for PostgreSQL integration tests. The Python checks
 - [API reference](docs/api.md)
 - [Portal and identity](docs/portal.md)
 - [Configuration profiles](docs/configuration.md)
+- [AWS EC2 deployment](docs/aws.md)
 - [Heroku deployment from GitHub](docs/heroku.md)

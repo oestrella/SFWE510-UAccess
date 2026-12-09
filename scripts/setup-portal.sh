@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Add local identity settings without replacing existing database credentials
 project_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-env_path="$project_root/.env"
+env_path="${1:-$project_root/.env}"
 
 if ! command -v openssl >/dev/null 2>&1; then
     printf '%s\n' 'OpenSSL is required to generate credentials. Git Bash includes it.' >&2

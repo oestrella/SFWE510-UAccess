@@ -1,0 +1,68 @@
+{
+	default_sni {$AWS_PUBLIC_HOST}
+}
+
+(gateway_health) {
+	handle /gateway-health {
+		reverse_proxy portal:8080 {
+			rewrite /actuator/health/readiness
+		}
+	}
+}
+
+(identity_proxy) {
+	reverse_proxy keycloak:8080 {
+		header_up -Forwarded
+		header_up X-Forwarded-Host {$AWS_PUBLIC_HOST}
+		header_up X-Forwarded-Proto https
+		header_up X-Forwarded-Port 443
+	}
+}
+
+https://{$AWS_PUBLIC_HOST} {
+	tls {
+		issuer acme {
+			dir https://acme-v02.api.letsencrypt.org/directory
+			profile shortlived
+		}
+	}
+
+	request_header -Forwarded
+	request_header -X-Forwarded-Port
+	import gateway_health
+	@identity path /auth/realms/uaccess /auth/realms/uaccess/* /auth/resources/*
+	handle @identity {
+		uri strip_prefix /auth
+		import identity_proxy
+	}
+	@courses path /api/v1/courses /api/v1/courses/*
+	handle @courses {
+		reverse_proxy course-service:8081
+	}
+	@enrollment path /api/v1/students /api/v1/students/* /api/v1/me /api/v1/me/* /api/v1/enrollment-events /api/v1/enrollment-events/*
+	handle @enrollment {
+		reverse_proxy enrollment-service:8082
+	}
+	@private path /auth /auth/* /api /api/* /actuator /actuator/*
+	handle @private {
+		respond 404
+	}
+	handle {
+		reverse_proxy portal:8080
+	}
+}
+
+# These listeners are only available inside the Compose network.
+http://:8080 {
+	import gateway_health
+	respond 404
+}
+http://:8081 {
+	reverse_proxy course-service:8081
+}
+http://:8082 {
+	reverse_proxy enrollment-service:8082
+}
+http://:8090 {
+	import identity_proxy
+}

@@ -6,9 +6,9 @@ Start the [local stack](../README.md#run-locally). Import a collection and its e
 | --- | --- | --- |
 | [API smoke](UAccess.postman_collection.json) | [Local](UAccess.local.postman_environment.json) | Administrator in `accessToken` |
 | [Security and ownership](UAccess.phase2.postman_collection.json) | [Local](UAccess.phase2.local.postman_environment.json) | Administrator and two verified students in the three access token fields |
-| [Messaging and tracing](UAccess.phase3.postman_collection.json) | [Local](UAccess.phase3.local.postman_environment.json) or [Heroku](UAccess.phase3.heroku.postman_environment.json) | Administrator in `adminAccessToken` |
+| [Messaging and tracing](UAccess.phase3.postman_collection.json) | [Local](UAccess.phase3.local.postman_environment.json), [AWS](UAccess.phase3.aws.postman_environment.json), or [Heroku](UAccess.phase3.heroku.postman_environment.json) | Administrator in `adminAccessToken` |
 
-For the hosted environment use the public application HTTPS origin for `portalBase`, `courseBase`, and `enrollmentBase`, and the identity HTTPS origin for `identityBase`. The collections can create synthetic records and leave students and archived courses for inspection.
+For hosted environments, use the public application HTTPS origin for `portalBase`, `courseBase`, and `enrollmentBase`. On AWS, append `/auth` to that origin for `identityBase`. On Heroku, use the separate identity app's HTTPS origin. The collections can create synthetic records and leave students and archived courses for inspection.
 
 ## Get access tokens
 
