@@ -69,6 +69,7 @@ services:
     environment:
       PORTAL_URL: https://${AWS_PUBLIC_HOST:?Run scripts/setup-aws.sh}
       IDENTITY_PUBLIC_URL: https://${AWS_PUBLIC_HOST:?Run scripts/setup-aws.sh}/auth
+      IDENTITY_INTERNAL_URL: http://keycloak:8080
       PORTAL_SECURE_COOKIE: "true"
       SERVER_FORWARD_HEADERS_STRATEGY: framework
       JAVA_TOOL_OPTIONS: -Xmx256m
