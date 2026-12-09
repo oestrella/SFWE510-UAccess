@@ -1,14 +1,18 @@
 # How the project works
 
-UAccess has four Java applications: the Thymeleaf portal and the three services below. Keycloak supplies identity and Mailpit captures development email. See the [portal security architecture](portal.md#security-and-service-boundaries). Follow the [README](../README.md) to start them or the [portal guide](portal.md) to try them.
+UAccess has four Java applications: the Thymeleaf portal and the three services below. Keycloak supplies identity and Mailpit captures development email. See [portal and identity](portal.md) for account behavior and the [README](../README.md) for setup.
 
 ```mermaid
 flowchart LR
-  Client[Postman or Python checks] --> Course[Course service :8081]
-  Client --> Enrollment[Enrollment service :8082]
-  Enrollment -->|Check that the course is active| Course
+  Client[Postman or Python checks] --> Gateway[NGINX gateway]
+  Gateway --> Course[Course service :8081]
+  Gateway --> Enrollment[Enrollment service :8082]
+  Enrollment -->|Check that the course is active| Gateway
   Course --> CourseDB[(Course PostgreSQL)]
   Enrollment --> EnrollmentDB[(Enrollment PostgreSQL)]
+  Enrollment -->|Publish and consume JMS events| Artemis[ActiveMQ Artemis]
+  Enrollment -.->|OTLP| Jaeger[Jaeger]
+  Course -.->|OTLP| Jaeger
   Course --> Config[Config Server :8071]
   Enrollment --> Config
   Config --> Repo[Settings in config-repo]
@@ -24,7 +28,7 @@ flowchart LR
 
 PostgreSQL stores the records. JPA lets Java read and save them. Docker volumes keep the database files when containers are replaced.
 
-Enrollment asks Course for information through its API. Each service accesses only its own database.
+Enrollment asks Course for information through its API via the gateway. Each service accesses only its own database.
 
 ## What happens when a student enrolls?
 
@@ -33,16 +37,21 @@ Enrollment checks that the student exists and the course is active, then saves t
 ```mermaid
 sequenceDiagram
   participant Client
+  participant Gateway as NGINX gateway
   participant App as Enrollment service
   participant Course as Course API
   participant DB as Enrollment PostgreSQL
-  Client->>App: Enroll this Student in this Course
+  Client->>Gateway: Enroll this student in this course
+  Gateway->>App: Forward request and bearer token
   App->>DB: Check that the Student exists
-  App->>Course: Check that the Course is active
-  Course-->>App: Course ID and active status
+  App->>Gateway: Check the course with the same bearer token
+  Gateway->>Course: Forward course lookup
+  Course-->>Gateway: Course ID and active status
+  Gateway-->>App: Relay course response
   App->>DB: Start transaction, recheck Student and duplicate, save
   DB-->>App: Enrollment saved
-  App-->>Client: 201, new ID, UTC time, Location
+  App-->>Gateway: 201, new ID, UTC time, Location
+  Gateway-->>Client: Relay enrollment response
 ```
 
 The Course check happens before the database transaction, which groups the saving steps so they succeed or fail together.
@@ -62,8 +71,8 @@ The Course check happens before the database transaction, which groups the savin
 
 See the [API guide](api.md) for request examples, [field rules](api.md#field-rules), lists, and error responses.
 
-## Limits of this phase
+## Scope and consistency
 
-Phase 1 covers courses, students, and enrollments. The original Phase 1 did not include login or a UI; both are now implemented by the portal and Keycloak. The system still does not include course sections, capacity limits, prerequisites, grades, or billing.
+The application covers the catalog, student identities, and enrollments. An enrollment and its JMS outbox entry commit in the same PostgreSQL transaction. Artemis delivery records an idempotent receipt that administrators can retrieve by enrollment ID. A trace can follow the request, Course lookup, JMS send, and listener.
 
-The course is checked before saving. It could be archived between that check and the save; this phase does not coordinate changes across both databases.
+The course is checked before saving. It could be archived between that check and the save; the two service databases have independent transactions.
